@@ -108,7 +108,7 @@ export default function HomeScreen() {
         <Text style={[styles.sectionTitle, { color: colors.foreground }]}>Quick Actions</Text>
       </View>
       <View style={styles.quickActionsRow}>
-        {QUICK_ACTIONS.map((action) => (
+        {(user?.role === "student" ? STUDENT_QUICK_ACTIONS : SERVANT_QUICK_ACTIONS).map((action) => (
           <TouchableOpacity
             key={action.label}
             style={[styles.quickAction, { backgroundColor: colors.card, borderColor: colors.border }]}

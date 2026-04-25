@@ -40,26 +40,84 @@ export interface QRSession {
   expiresIn: number;
 }
 
-export interface Preparation {
-  id: string;
-  servantId: string;
-  servantName: string;
-  gradeClass: string;
-  sundayDate: string;
-  topic: string;
-  bibleVerse: string;
-  objective: string;
-  materials: string;
-  notes: string;
+export interface TaskSubmission {
+  comment: string;
+  fileNames: string[];
   submittedAt: string;
-  status: "Submitted" | "Reviewed";
+}
+
+export interface Task {
+  id: string;
+  title: string;
+  description: string;
+  assignedToId: string;
+  assignedToName: string;
+  assignedById: string;
+  assignedByName: string;
+  gradeClass: string;
+  dueDate: string;
+  createdAt: string;
+  status: "Pending" | "Submitted" | "Reviewed";
+  submission?: TaskSubmission;
 }
 
 const ANNOUNCEMENTS_KEY = "@ess_announcements";
 const TRIPS_KEY = "@ess_trips";
 const ATTENDANCE_KEY = "@ess_attendance";
 const QR_SESSION_KEY = "@ess_qr_session";
-const PREPARATIONS_KEY = "@ess_preparations";
+const TASKS_KEY = "@ess_tasks";
+
+const DEFAULT_TASKS: Task[] = [
+  {
+    id: "t1",
+    title: "Prepare Sunday Lesson — Sermon on the Mount",
+    description: "Prepare a 20-minute lesson on Matthew 5:1-12 for Grade 12. Include an activity or discussion question. Send slides or handout if you have one.",
+    assignedToId: "2",
+    assignedToName: "Mark Girgis",
+    assignedById: "3",
+    assignedByName: "Father Bishoy",
+    gradeClass: "Grade 12",
+    dueDate: "May 10, 2026",
+    createdAt: "April 24, 2026",
+    status: "Pending",
+  },
+  {
+    id: "t2",
+    title: "Worship Song List — May",
+    description: "Prepare the list of praise songs and hymns for the month of May. Provide the song names, verses, and any YouTube links for rehearsal.",
+    assignedToId: "2",
+    assignedToName: "Mark Girgis",
+    assignedById: "3",
+    assignedByName: "Father Bishoy",
+    gradeClass: "All Grades",
+    dueDate: "May 3, 2026",
+    createdAt: "April 22, 2026",
+    status: "Submitted",
+    submission: {
+      comment: "Song list attached. We have 4 hymns and 2 praise songs. Links included for the new ones.",
+      fileNames: ["may_song_list.pdf", "rehearsal_links.docx"],
+      submittedAt: "April 28, 2026",
+    },
+  },
+  {
+    id: "t3",
+    title: "Attendance Report — April",
+    description: "Compile the April attendance records and write a short summary note on student engagement and any absences to follow up on.",
+    assignedToId: "2",
+    assignedToName: "Mark Girgis",
+    assignedById: "3",
+    assignedByName: "Father Bishoy",
+    gradeClass: "Grade 10-12",
+    dueDate: "April 30, 2026",
+    createdAt: "April 20, 2026",
+    status: "Reviewed",
+    submission: {
+      comment: "All records compiled. 3 students had 2+ absences — I will follow up with them this Sunday.",
+      fileNames: ["april_attendance.xlsx"],
+      submittedAt: "April 29, 2026",
+    },
+  },
+];
 
 const DEFAULT_ANNOUNCEMENTS: Announcement[] = [
   {
@@ -138,15 +196,16 @@ interface AppDataContextType {
   trips: Trip[];
   attendanceRecords: AttendanceRecord[];
   qrSession: QRSession | null;
-  preparations: Preparation[];
+  tasks: Task[];
   addAnnouncement: (a: Omit<Announcement, "id">) => void;
   markAttendance: (record: Omit<AttendanceRecord, "id">) => void;
   generateQR: (className: string) => QRSession;
   clearQR: () => void;
   registerForTrip: (tripId: string, userId: string) => void;
   getUserAttendance: (userId: string) => AttendanceRecord[];
-  addPreparation: (p: Omit<Preparation, "id" | "submittedAt" | "status">) => void;
-  markPreparationReviewed: (id: string) => void;
+  addTask: (t: Omit<Task, "id" | "createdAt" | "status">) => void;
+  submitTask: (id: string, submission: TaskSubmission) => void;
+  markTaskReviewed: (id: string) => void;
   isLoadingData: boolean;
 }
 
@@ -155,20 +214,16 @@ const AppDataContext = createContext<AppDataContextType>({
   trips: [],
   attendanceRecords: [],
   qrSession: null,
-  preparations: [],
+  tasks: [],
   addAnnouncement: () => {},
   markAttendance: () => {},
-  generateQR: () => ({
-    code: "",
-    generatedAt: 0,
-    className: "",
-    expiresIn: 0,
-  }),
+  generateQR: () => ({ code: "", generatedAt: 0, className: "", expiresIn: 0 }),
   clearQR: () => {},
   registerForTrip: () => {},
   getUserAttendance: () => [],
-  addPreparation: () => {},
-  markPreparationReviewed: () => {},
+  addTask: () => {},
+  submitTask: () => {},
+  markTaskReviewed: () => {},
   isLoadingData: true,
 });
 
@@ -181,7 +236,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
   const [trips, setTrips] = useState<Trip[]>(DEFAULT_TRIPS);
   const [attendanceRecords, setAttendanceRecords] = useState<AttendanceRecord[]>([]);
   const [qrSession, setQrSession] = useState<QRSession | null>(null);
-  const [preparations, setPreparations] = useState<Preparation[]>([]);
+  const [tasks, setTasks] = useState<Task[]>(DEFAULT_TASKS);
   const [isLoadingData, setIsLoadingData] = useState(true);
 
   useEffect(() => {
@@ -190,17 +245,17 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
 
   async function loadData() {
     try {
-      const [annData, tripData, attData, qrData, prepData] = await Promise.all([
+      const [annData, tripData, attData, qrData, taskData] = await Promise.all([
         AsyncStorage.getItem(ANNOUNCEMENTS_KEY),
         AsyncStorage.getItem(TRIPS_KEY),
         AsyncStorage.getItem(ATTENDANCE_KEY),
         AsyncStorage.getItem(QR_SESSION_KEY),
-        AsyncStorage.getItem(PREPARATIONS_KEY),
+        AsyncStorage.getItem(TASKS_KEY),
       ]);
       if (annData) setAnnouncements(JSON.parse(annData));
       if (tripData) setTrips(JSON.parse(tripData));
       if (attData) setAttendanceRecords(JSON.parse(attData));
-      if (prepData) setPreparations(JSON.parse(prepData));
+      if (taskData) setTasks(JSON.parse(taskData));
       if (qrData) {
         const session = JSON.parse(qrData) as QRSession;
         const age = Date.now() - session.generatedAt;
@@ -261,28 +316,32 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
     return attendanceRecords.filter((r) => r.userId === userId);
   }
 
-  function addPreparation(p: Omit<Preparation, "id" | "submittedAt" | "status">) {
-    const newPrep: Preparation = {
-      ...p,
+  function addTask(t: Omit<Task, "id" | "createdAt" | "status">) {
+    const newTask: Task = {
+      ...t,
       id: generateId(),
-      submittedAt: new Date().toLocaleDateString("en-US", {
-        month: "long",
-        day: "numeric",
-        year: "numeric",
-      }),
-      status: "Submitted",
+      createdAt: new Date().toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" }),
+      status: "Pending",
     };
-    const updated = [newPrep, ...preparations];
-    setPreparations(updated);
-    AsyncStorage.setItem(PREPARATIONS_KEY, JSON.stringify(updated));
+    const updated = [newTask, ...tasks];
+    setTasks(updated);
+    AsyncStorage.setItem(TASKS_KEY, JSON.stringify(updated));
   }
 
-  function markPreparationReviewed(id: string) {
-    const updated = preparations.map((p) =>
-      p.id === id ? { ...p, status: "Reviewed" as const } : p
+  function submitTask(id: string, submission: TaskSubmission) {
+    const updated = tasks.map((t) =>
+      t.id === id ? { ...t, status: "Submitted" as const, submission } : t
     );
-    setPreparations(updated);
-    AsyncStorage.setItem(PREPARATIONS_KEY, JSON.stringify(updated));
+    setTasks(updated);
+    AsyncStorage.setItem(TASKS_KEY, JSON.stringify(updated));
+  }
+
+  function markTaskReviewed(id: string) {
+    const updated = tasks.map((t) =>
+      t.id === id ? { ...t, status: "Reviewed" as const } : t
+    );
+    setTasks(updated);
+    AsyncStorage.setItem(TASKS_KEY, JSON.stringify(updated));
   }
 
   return (
@@ -292,15 +351,16 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
         trips,
         attendanceRecords,
         qrSession,
-        preparations,
+        tasks,
         addAnnouncement,
         markAttendance,
         generateQR,
         clearQR,
         registerForTrip,
         getUserAttendance,
-        addPreparation,
-        markPreparationReviewed,
+        addTask,
+        submitTask,
+        markTaskReviewed,
         isLoadingData,
       }}
     >

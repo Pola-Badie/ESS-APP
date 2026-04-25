@@ -14,22 +14,36 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAppData } from "@/context/AppDataContext";
 import { useAuth } from "@/context/AuthContext";
 import { useColors } from "@/hooks/useColors";
-import type { Preparation } from "@/context/AppDataContext";
+import type { Task } from "@/context/AppDataContext";
 
-type Filter = "All" | "Mine" | "Submitted" | "Reviewed";
-const FILTERS: Filter[] = ["All", "Mine", "Submitted", "Reviewed"];
+const STATUS_CONFIG = {
+  Pending: { bg: "#f59e0b18", text: "#d97706", icon: "clock" as const },
+  Submitted: { bg: "#3b82f618", text: "#2563eb", icon: "upload" as const },
+  Reviewed: { bg: "#4caf7a18", text: "#4caf7a", icon: "check-circle" as const },
+};
 
-function PrepCard({
-  prep,
+function TaskCard({
+  task,
+  currentUserId,
   isAdmin,
+  onSubmit,
   onReview,
 }: {
-  prep: Preparation;
+  task: Task;
+  currentUserId: string;
   isAdmin: boolean;
+  onSubmit: (id: string) => void;
   onReview: (id: string) => void;
 }) {
   const colors = useColors();
-  const isReviewed = prep.status === "Reviewed";
+  const cfg = STATUS_CONFIG[task.status];
+  const isAssignedToMe = task.assignedToId === currentUserId;
+  const canSubmit = isAssignedToMe && task.status === "Pending";
+  const canReview = isAdmin && task.status === "Submitted";
+  const isOverdue =
+    task.status === "Pending" &&
+    new Date(task.dueDate) < new Date() &&
+    !isNaN(new Date(task.dueDate).getTime());
 
   return (
     <View
@@ -37,94 +51,105 @@ function PrepCard({
         styles.card,
         {
           backgroundColor: colors.card,
-          borderColor: isReviewed ? colors.border : colors.secondary + "60",
+          borderColor: colors.border,
           borderLeftWidth: 4,
-          borderLeftColor: isReviewed ? colors.border : colors.primary,
+          borderLeftColor: task.status === "Pending"
+            ? (isOverdue ? "#ef4444" : colors.primary)
+            : task.status === "Submitted"
+            ? "#3b82f6"
+            : "#4caf7a",
         },
       ]}
     >
-      <View style={styles.cardHeader}>
-        <View style={{ flex: 1, gap: 2 }}>
-          <Text style={[styles.topic, { color: colors.foreground }]}>{prep.topic}</Text>
-          <Text style={[styles.meta, { color: colors.mutedForeground }]}>
-            {prep.gradeClass} · {prep.sundayDate}
-          </Text>
+      <View style={styles.cardTop}>
+        <View style={{ flex: 1, gap: 4 }}>
+          <Text style={[styles.taskTitle, { color: colors.foreground }]}>{task.title}</Text>
+          <View style={styles.metaRow}>
+            <Feather name="users" size={12} color={colors.mutedForeground} />
+            <Text style={[styles.metaText, { color: colors.mutedForeground }]}>
+              {task.gradeClass}
+            </Text>
+            <Text style={[styles.metaDot, { color: colors.border }]}>·</Text>
+            <Feather name="user" size={12} color={colors.mutedForeground} />
+            <Text style={[styles.metaText, { color: colors.mutedForeground }]}>
+              Assigned by {task.assignedByName}
+            </Text>
+          </View>
+          <View style={styles.metaRow}>
+            <Feather
+              name="calendar"
+              size={12}
+              color={isOverdue ? "#ef4444" : colors.mutedForeground}
+            />
+            <Text
+              style={[
+                styles.metaText,
+                { color: isOverdue ? "#ef4444" : colors.mutedForeground },
+              ]}
+            >
+              Due {task.dueDate}
+              {isOverdue ? " · Overdue" : ""}
+            </Text>
+          </View>
         </View>
-        <View
-          style={[
-            styles.statusBadge,
-            { backgroundColor: isReviewed ? "#4caf7a20" : colors.primary + "18" },
-          ]}
-        >
-          <Text
-            style={[
-              styles.statusText,
-              { color: isReviewed ? "#4caf7a" : colors.primary },
-            ]}
-          >
-            {prep.status}
-          </Text>
+        <View style={[styles.statusBadge, { backgroundColor: cfg.bg }]}>
+          <Feather name={cfg.icon} size={11} color={cfg.text} />
+          <Text style={[styles.statusText, { color: cfg.text }]}>{task.status}</Text>
         </View>
       </View>
 
-      <View style={[styles.divider, { backgroundColor: colors.border }]} />
+      <Text style={[styles.description, { color: colors.mutedForeground }]} numberOfLines={2}>
+        {task.description}
+      </Text>
 
-      <View style={styles.cardBody}>
-        <View style={styles.detailRow}>
-          <Feather name="book" size={13} color={colors.mutedForeground} />
-          <Text style={[styles.detailText, { color: colors.foreground }]}>
-            <Text style={{ color: colors.mutedForeground }}>Verse: </Text>
-            {prep.bibleVerse}
-          </Text>
-        </View>
-        <View style={styles.detailRow}>
-          <Feather name="target" size={13} color={colors.mutedForeground} />
-          <Text style={[styles.detailText, { color: colors.foreground }]} numberOfLines={2}>
-            <Text style={{ color: colors.mutedForeground }}>Objective: </Text>
-            {prep.objective}
-          </Text>
-        </View>
-        {prep.materials ? (
-          <View style={styles.detailRow}>
-            <Feather name="package" size={13} color={colors.mutedForeground} />
-            <Text style={[styles.detailText, { color: colors.foreground }]} numberOfLines={1}>
-              <Text style={{ color: colors.mutedForeground }}>Materials: </Text>
-              {prep.materials}
+      {task.submission && (
+        <View style={[styles.submissionBox, { backgroundColor: colors.muted, borderColor: colors.border }]}>
+          <View style={styles.submissionHeader}>
+            <Feather name="upload" size={13} color={colors.primary} />
+            <Text style={[styles.submissionLabel, { color: colors.primary }]}>
+              Submitted · {task.submission.submittedAt}
             </Text>
           </View>
-        ) : null}
-        {prep.notes ? (
-          <View style={styles.detailRow}>
-            <Feather name="message-circle" size={13} color={colors.mutedForeground} />
-            <Text style={[styles.detailText, { color: colors.foreground }]} numberOfLines={1}>
-              <Text style={{ color: colors.mutedForeground }}>Notes: </Text>
-              {prep.notes}
+          {task.submission.comment ? (
+            <Text style={[styles.submissionComment, { color: colors.foreground }]}>
+              "{task.submission.comment}"
             </Text>
-          </View>
-        ) : null}
-      </View>
+          ) : null}
+          {task.submission.fileNames.length > 0 && (
+            <View style={styles.fileList}>
+              {task.submission.fileNames.map((f, i) => (
+                <View key={i} style={[styles.fileChip, { backgroundColor: colors.card, borderColor: colors.border }]}>
+                  <Feather name="paperclip" size={11} color={colors.mutedForeground} />
+                  <Text style={[styles.fileName, { color: colors.foreground }]}>{f}</Text>
+                </View>
+              ))}
+            </View>
+          )}
+        </View>
+      )}
 
-      <View style={styles.cardFooter}>
-        <View style={styles.servantRow}>
-          <View style={[styles.avatarSmall, { backgroundColor: colors.primary }]}>
-            <Text style={styles.avatarSmallText}>
-              {prep.servantName.split(" ").map((n) => n[0]).join("").slice(0, 2).toUpperCase()}
-            </Text>
-          </View>
-          <Text style={[styles.servantName, { color: colors.mutedForeground }]}>
-            {prep.servantName} · {prep.submittedAt}
-          </Text>
+      {(canSubmit || canReview) && (
+        <View style={styles.actions}>
+          {canSubmit && (
+            <TouchableOpacity
+              style={[styles.actionBtn, { backgroundColor: colors.primary }]}
+              onPress={() => onSubmit(task.id)}
+            >
+              <Feather name="upload" size={14} color="#ffffff" />
+              <Text style={styles.actionBtnText}>Submit Work</Text>
+            </TouchableOpacity>
+          )}
+          {canReview && (
+            <TouchableOpacity
+              style={[styles.actionBtn, { backgroundColor: "#4caf7a" }]}
+              onPress={() => onReview(task.id)}
+            >
+              <Feather name="check" size={14} color="#ffffff" />
+              <Text style={styles.actionBtnText}>Mark Reviewed</Text>
+            </TouchableOpacity>
+          )}
         </View>
-        {isAdmin && !isReviewed && (
-          <TouchableOpacity
-            style={[styles.reviewBtn, { backgroundColor: "#4caf7a20", borderColor: "#4caf7a40" }]}
-            onPress={() => onReview(prep.id)}
-          >
-            <Feather name="check" size={13} color="#4caf7a" />
-            <Text style={[styles.reviewBtnText, { color: "#4caf7a" }]}>Mark Reviewed</Text>
-          </TouchableOpacity>
-        )}
-      </View>
+      )}
     </View>
   );
 }
@@ -133,35 +158,38 @@ export default function PreparationsScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const { user } = useAuth();
-  const { preparations, markPreparationReviewed } = useAppData();
-  const [activeFilter, setActiveFilter] = useState<Filter>("All");
+  const { tasks, markTaskReviewed } = useAppData();
+  const [filter, setFilter] = useState<"All" | "Pending" | "Submitted" | "Reviewed">("All");
 
   const topPad = Platform.OS === "web" ? 67 : insets.top;
   const isAdmin = user?.role === "admin";
-  const isServant = user?.role === "servant" || isAdmin;
+  const myId = user?.id ?? "";
 
-  const filtered = preparations.filter((p) => {
-    if (activeFilter === "Mine") return p.servantId === user?.id;
-    if (activeFilter === "Submitted") return p.status === "Submitted";
-    if (activeFilter === "Reviewed") return p.status === "Reviewed";
-    return true;
-  });
+  const visible = isAdmin ? tasks : tasks.filter((t) => t.assignedToId === myId);
+  const filtered =
+    filter === "All" ? visible : visible.filter((t) => t.status === filter);
+
+  const pendingCount = visible.filter((t) => t.status === "Pending").length;
 
   function handleReview(id: string) {
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-    markPreparationReviewed(id);
+    markTaskReviewed(id);
   }
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
       <View style={[styles.header, { paddingTop: topPad + 8 }]}>
-        <View>
-          <Text style={[styles.title, { color: colors.foreground }]}>Preparations</Text>
+        <View style={{ gap: 2 }}>
+          <Text style={[styles.title, { color: colors.foreground }]}>Tasks</Text>
           <Text style={[styles.subtitle, { color: colors.mutedForeground }]}>
-            {isAdmin ? "All servant submissions" : "Your lesson preparations"}
+            {isAdmin
+              ? `${visible.length} tasks assigned · ${pendingCount} pending`
+              : pendingCount > 0
+              ? `${pendingCount} task${pendingCount > 1 ? "s" : ""} waiting for submission`
+              : "All tasks submitted"}
           </Text>
         </View>
-        {isServant && (
+        {isAdmin && (
           <TouchableOpacity
             style={[styles.addBtn, { backgroundColor: colors.primary }]}
             onPress={() => router.push("/add-preparation")}
@@ -176,24 +204,24 @@ export default function PreparationsScreen() {
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={styles.filtersRow}
       >
-        {FILTERS.map((f) => (
+        {(["All", "Pending", "Submitted", "Reviewed"] as const).map((f) => (
           <TouchableOpacity
             key={f}
             style={[
               styles.filterChip,
               { backgroundColor: colors.muted, borderColor: colors.border },
-              activeFilter === f && { backgroundColor: colors.primary, borderColor: colors.primary },
+              filter === f && { backgroundColor: colors.primary, borderColor: colors.primary },
             ]}
             onPress={() => {
               Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-              setActiveFilter(f);
+              setFilter(f);
             }}
           >
             <Text
               style={[
                 styles.filterText,
                 { color: colors.mutedForeground },
-                activeFilter === f && { color: "#ffffff" },
+                filter === f && { color: "#ffffff" },
               ]}
             >
               {f}
@@ -212,19 +240,21 @@ export default function PreparationsScreen() {
         {filtered.length === 0 ? (
           <View style={styles.emptyState}>
             <Feather name="clipboard" size={44} color={colors.mutedForeground} />
-            <Text style={[styles.emptyTitle, { color: colors.foreground }]}>No preparations yet</Text>
+            <Text style={[styles.emptyTitle, { color: colors.foreground }]}>No tasks here</Text>
             <Text style={[styles.emptyText, { color: colors.mutedForeground }]}>
-              {isServant
-                ? "Tap + to submit your first lesson preparation."
-                : "Preparations from servants will appear here."}
+              {isAdmin
+                ? "Tap + to assign a new task to a servant."
+                : "No tasks assigned to you yet."}
             </Text>
           </View>
         ) : (
-          filtered.map((p) => (
-            <PrepCard
-              key={p.id}
-              prep={p}
+          filtered.map((task) => (
+            <TaskCard
+              key={task.id}
+              task={task}
+              currentUserId={myId}
               isAdmin={isAdmin}
+              onSubmit={(id) => router.push({ pathname: "/submit-task", params: { id } })}
               onReview={handleReview}
             />
           ))
@@ -244,7 +274,7 @@ const styles = StyleSheet.create({
     paddingBottom: 12,
   },
   title: { fontSize: 26, fontFamily: "Inter_700Bold", letterSpacing: -0.5 },
-  subtitle: { fontSize: 13, fontFamily: "Inter_400Regular", marginTop: 2 },
+  subtitle: { fontSize: 13, fontFamily: "Inter_400Regular" },
   addBtn: { width: 40, height: 40, borderRadius: 20, alignItems: "center", justifyContent: "center", marginTop: 4 },
   filtersRow: { paddingHorizontal: 20, gap: 8, paddingBottom: 12 },
   filterChip: { paddingHorizontal: 16, paddingVertical: 8, borderRadius: 20, borderWidth: 1 },
@@ -253,47 +283,23 @@ const styles = StyleSheet.create({
   emptyState: { alignItems: "center", gap: 10, paddingTop: 60, paddingHorizontal: 32 },
   emptyTitle: { fontSize: 17, fontFamily: "Inter_600SemiBold" },
   emptyText: { fontSize: 14, fontFamily: "Inter_400Regular", textAlign: "center", lineHeight: 20 },
-  card: {
-    borderRadius: 14,
-    borderWidth: 1,
-    overflow: "hidden",
-  },
-  cardHeader: {
-    flexDirection: "row",
-    alignItems: "flex-start",
-    gap: 12,
-    padding: 14,
-    paddingBottom: 10,
-  },
-  topic: { fontSize: 15, fontFamily: "Inter_600SemiBold", lineHeight: 20 },
-  meta: { fontSize: 12, fontFamily: "Inter_400Regular", marginTop: 2 },
-  statusBadge: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 20, alignSelf: "flex-start" },
+  card: { borderRadius: 14, borderWidth: 1, overflow: "hidden" },
+  cardTop: { flexDirection: "row", alignItems: "flex-start", gap: 10, padding: 14, paddingBottom: 8 },
+  taskTitle: { fontSize: 15, fontFamily: "Inter_600SemiBold", lineHeight: 20, marginBottom: 2 },
+  metaRow: { flexDirection: "row", alignItems: "center", gap: 5 },
+  metaText: { fontSize: 12, fontFamily: "Inter_400Regular" },
+  metaDot: { fontSize: 14, fontFamily: "Inter_400Regular" },
+  statusBadge: { flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: 9, paddingVertical: 5, borderRadius: 20, alignSelf: "flex-start" },
   statusText: { fontSize: 11, fontFamily: "Inter_600SemiBold", textTransform: "uppercase", letterSpacing: 0.4 },
-  divider: { height: 1, marginHorizontal: 14 },
-  cardBody: { padding: 14, gap: 8 },
-  detailRow: { flexDirection: "row", alignItems: "flex-start", gap: 8 },
-  detailText: { fontSize: 13, fontFamily: "Inter_400Regular", flex: 1, lineHeight: 18 },
-  cardFooter: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingHorizontal: 14,
-    paddingBottom: 12,
-    paddingTop: 4,
-    gap: 10,
-  },
-  servantRow: { flexDirection: "row", alignItems: "center", gap: 8, flex: 1 },
-  avatarSmall: { width: 24, height: 24, borderRadius: 12, alignItems: "center", justifyContent: "center" },
-  avatarSmallText: { fontSize: 9, fontFamily: "Inter_700Bold", color: "#ffffff" },
-  servantName: { fontSize: 12, fontFamily: "Inter_400Regular", flex: 1 },
-  reviewBtn: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 5,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 20,
-    borderWidth: 1,
-  },
-  reviewBtnText: { fontSize: 12, fontFamily: "Inter_600SemiBold" },
+  description: { fontSize: 13, fontFamily: "Inter_400Regular", lineHeight: 19, paddingHorizontal: 14, paddingBottom: 12 },
+  submissionBox: { margin: 12, marginTop: 0, borderRadius: 10, borderWidth: 1, padding: 12, gap: 8 },
+  submissionHeader: { flexDirection: "row", alignItems: "center", gap: 6 },
+  submissionLabel: { fontSize: 12, fontFamily: "Inter_600SemiBold" },
+  submissionComment: { fontSize: 13, fontFamily: "Inter_400Regular", lineHeight: 18, fontStyle: "italic" },
+  fileList: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
+  fileChip: { flexDirection: "row", alignItems: "center", gap: 5, paddingHorizontal: 10, paddingVertical: 5, borderRadius: 8, borderWidth: 1 },
+  fileName: { fontSize: 12, fontFamily: "Inter_500Medium" },
+  actions: { paddingHorizontal: 14, paddingBottom: 14, paddingTop: 4 },
+  actionBtn: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, paddingVertical: 11, borderRadius: 10 },
+  actionBtnText: { color: "#ffffff", fontSize: 14, fontFamily: "Inter_600SemiBold" },
 });
