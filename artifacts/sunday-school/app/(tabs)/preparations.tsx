@@ -103,15 +103,20 @@ function TaskCard({
       </Text>
 
       {task.submission && (
-        <View style={[styles.submissionBox, { backgroundColor: colors.muted, borderColor: colors.border }]}>
+        <TouchableOpacity
+          style={[styles.submissionBox, { backgroundColor: colors.muted, borderColor: colors.border }]}
+          onPress={() => onSubmit(task.id)}
+          activeOpacity={0.75}
+        >
           <View style={styles.submissionHeader}>
             <Feather name="upload" size={13} color={colors.primary} />
             <Text style={[styles.submissionLabel, { color: colors.primary }]}>
               Submitted · {task.submission.submittedAt}
             </Text>
+            <Feather name="chevron-right" size={13} color={colors.primary} style={{ marginLeft: "auto" }} />
           </View>
           {task.submission.comment ? (
-            <Text style={[styles.submissionComment, { color: colors.foreground }]}>
+            <Text style={[styles.submissionComment, { color: colors.foreground }]} numberOfLines={2}>
               "{task.submission.comment}"
             </Text>
           ) : null}
@@ -125,7 +130,7 @@ function TaskCard({
               ))}
             </View>
           )}
-        </View>
+        </TouchableOpacity>
       )}
 
       {(canSubmit || canReview) && (
