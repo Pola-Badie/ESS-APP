@@ -34,7 +34,7 @@ const MOCK_USERS: { email: string; password: string; user: User }[] = [
       email: "student@church.com",
       role: "student",
       grade: "Grade 12",
-      church: "St. Mark Sunday School",
+      church: "Church of Archangel Michael",
     },
   },
   {
@@ -45,7 +45,7 @@ const MOCK_USERS: { email: string; password: string; user: User }[] = [
       name: "Mark Girgis",
       email: "servant@church.com",
       role: "servant",
-      church: "St. Mark Sunday School",
+      church: "Church of Archangel Michael",
     },
   },
   {
@@ -56,7 +56,7 @@ const MOCK_USERS: { email: string; password: string; user: User }[] = [
       name: "Father Bishoy",
       email: "admin@church.com",
       role: "admin",
-      church: "St. Mark Sunday School",
+      church: "Church of Archangel Michael",
     },
   },
 ];

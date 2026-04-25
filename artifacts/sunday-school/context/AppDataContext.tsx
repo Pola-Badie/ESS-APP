@@ -54,7 +54,7 @@ const DEFAULT_ANNOUNCEMENTS: Announcement[] = [
       "This Sunday's liturgy will begin at 7:00 AM instead of the usual 8:00 AM due to special celebrations. Please plan accordingly and make sure to arrive on time. All Sunday school classes will follow immediately after the liturgy.",
     date: "April 24, 2026",
     category: "Important",
-    postedBy: "Sunday School Servants",
+    postedBy: "ESS Servants",
   },
   {
     id: "2",
@@ -64,7 +64,7 @@ const DEFAULT_ANNOUNCEMENTS: Announcement[] = [
       "We are thrilled to announce that registration is now open for our upcoming educational trip to the Grand Egyptian Museum! This is an incredible opportunity to explore Egypt's rich history. The trip is scheduled for May 12th. Cost is 500 EGP per student.",
     date: "April 22, 2026",
     category: "Event",
-    postedBy: "Sunday School Servants",
+    postedBy: "ESS Servants",
   },
   {
     id: "3",
@@ -74,7 +74,7 @@ const DEFAULT_ANNOUNCEMENTS: Announcement[] = [
       "A gentle reminder to all students: final exams are scheduled for next month. Please make sure to attend all classes and review your materials. Study guides will be distributed this Sunday. May God bless your studies!",
     date: "April 20, 2026",
     category: "Reminder",
-    postedBy: "Sunday School Servants",
+    postedBy: "ESS Servants",
   },
 ];
 

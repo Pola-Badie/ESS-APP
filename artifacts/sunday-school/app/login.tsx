@@ -63,9 +63,12 @@ export default function LoginScreen() {
           <View style={[styles.logoCircle, { backgroundColor: colors.primary }]}>
             <Feather name="star" size={36} color="#c9a84c" />
           </View>
-          <Text style={[styles.appName, { color: colors.foreground }]}>Sunday School</Text>
+          <Text style={[styles.appName, { color: colors.foreground }]}>ESS</Text>
           <Text style={[styles.appSubtitle, { color: colors.mutedForeground }]}>
-            St. Mark Coptic Orthodox Church
+            English Sunday School
+          </Text>
+          <Text style={[styles.appSubtitle, { color: colors.mutedForeground }]}>
+            Church of Archangel Michael — Sheraton, Cairo
           </Text>
         </View>
 

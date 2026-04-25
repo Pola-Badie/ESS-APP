@@ -148,7 +148,7 @@ export default function ProfileScreen() {
       </TouchableOpacity>
 
       <Text style={[styles.version, { color: colors.mutedForeground }]}>
-        ESS v1.0.0 — St. Mark Sunday School
+        ESS v1.0.0 — Church of Archangel Michael, Sheraton, Cairo
       </Text>
     </ScrollView>
   );
