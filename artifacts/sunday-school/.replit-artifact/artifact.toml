@@ -1,0 +1,27 @@
+kind = "mobile"
+previewPath = "/"
+title = "Sunday School App"
+version = "1.0.0"
+id = "artifacts/sunday-school"
+router = "expo-domain"
+
+[[integratedSkills]]
+name = "expo"
+version = "1.0.0"
+
+[[services]]
+ensurePreviewReachable = "/status"
+name = "expo"
+paths = [ "/" ]
+localPort = 22578
+
+[services.development]
+run = "pnpm --filter @workspace/sunday-school run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/sunday-school", "run", "build" ]
+run = [ "pnpm", "--filter", "@workspace/sunday-school", "run", "serve" ]
+
+[services.env]
+PORT = "22578"
+BASE_PATH = "/"

@@ -1,0 +1,480 @@
+import { Feather } from "@expo/vector-icons";
+import * as Haptics from "expo-haptics";
+import React, { useEffect, useState } from "react";
+import {
+  Alert,
+  Platform,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+} from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useAppData } from "@/context/AppDataContext";
+import { useAuth } from "@/context/AuthContext";
+import { useColors } from "@/hooks/useColors";
+let QRCode: React.ComponentType<{ value: string; size: number }> | null = null;
+try {
+  QRCode = require("react-native-qrcode-svg").default;
+} catch {
+  QRCode = null;
+}
+
+type Screen = "home" | "scanner" | "success" | "generate" | "qr_display";
+
+function QRCodeBox({ value }: { value: string }) {
+  const colors = useColors();
+  if (!QRCode) return null;
+  const QR = QRCode;
+  return (
+    <View style={[styles.qrBox, { backgroundColor: "#ffffff", borderColor: colors.border }]}>
+      <QR value={value} size={200} />
+    </View>
+  );
+}
+
+export default function AttendanceScreen() {
+  const colors = useColors();
+  const insets = useSafeAreaInsets();
+  const { user } = useAuth();
+  const { qrSession, generateQR, clearQR, markAttendance, getUserAttendance } = useAppData();
+  const [screen, setScreen] = useState<Screen>("home");
+  const [successDetails, setSuccessDetails] = useState({ date: "", className: "" });
+  const [selectedClass, setSelectedClass] = useState("Grade 10-12");
+  const [timeLeft, setTimeLeft] = useState(0);
+
+  const topPad = Platform.OS === "web" ? 67 : insets.top;
+  const isServantOrAdmin = user?.role === "servant" || user?.role === "admin";
+  const userAttendance = user ? getUserAttendance(user.id) : [];
+
+  useEffect(() => {
+    if (!qrSession) return;
+    const interval = setInterval(() => {
+      const elapsed = Date.now() - qrSession.generatedAt;
+      const remaining = Math.max(0, Math.floor((qrSession.expiresIn - elapsed) / 1000));
+      setTimeLeft(remaining);
+      if (remaining === 0) clearQR();
+    }, 1000);
+    return () => clearInterval(interval);
+  }, [qrSession]);
+
+  function handleScanQR() {
+    if (!qrSession) {
+      Alert.alert("No Active QR", "No active attendance QR code found. Ask your servant to generate one.");
+      return;
+    }
+    const elapsed = Date.now() - qrSession.generatedAt;
+    if (elapsed > qrSession.expiresIn) {
+      Alert.alert("QR Expired", "This QR code has expired. Ask your servant for a new one.");
+      return;
+    }
+    if (user) {
+      const today = new Date().toLocaleDateString("en-US", {
+        weekday: "long",
+        month: "long",
+        day: "numeric",
+        year: "numeric",
+      });
+      markAttendance({
+        userId: user.id,
+        date: today,
+        className: qrSession.className,
+        timestamp: Date.now(),
+      });
+      setSuccessDetails({ date: today, className: qrSession.className });
+      setScreen("success");
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    }
+  }
+
+  function handleGenerateQR() {
+    generateQR(selectedClass);
+    setScreen("qr_display");
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+  }
+
+  function renderHome() {
+    return (
+      <ScrollView
+        style={styles.flex}
+        contentContainerStyle={[
+          styles.scrollContent,
+          { paddingTop: topPad + 16, paddingBottom: Platform.OS === "web" ? 34 + 84 : 100 },
+        ]}
+        showsVerticalScrollIndicator={false}
+      >
+        <Text style={[styles.screenTitle, { color: colors.foreground }]}>Attendance</Text>
+
+        {!isServantOrAdmin ? (
+          <>
+            <TouchableOpacity
+              style={[styles.bigCard, { backgroundColor: colors.primary }]}
+              onPress={() => setScreen("scanner")}
+              testID="scan-qr-button"
+            >
+              <View style={styles.bigCardIcon}>
+                <Feather name="camera" size={36} color="#ffffff" />
+              </View>
+              <Text style={styles.bigCardTitle}>Mark Your Attendance</Text>
+              <Text style={styles.bigCardSub}>Tap to scan the QR code shown by your servant</Text>
+            </TouchableOpacity>
+
+            <View style={styles.sectionHeader}>
+              <Text style={[styles.sectionTitle, { color: colors.foreground }]}>
+                My Attendance History
+              </Text>
+              <Text style={[styles.countBadge, { color: colors.primary, backgroundColor: colors.muted }]}>
+                {userAttendance.length} sessions
+              </Text>
+            </View>
+            {userAttendance.length === 0 ? (
+              <View style={[styles.emptyState, { borderColor: colors.border }]}>
+                <Feather name="calendar" size={32} color={colors.mutedForeground} />
+                <Text style={[styles.emptyText, { color: colors.mutedForeground }]}>
+                  No attendance records yet
+                </Text>
+              </View>
+            ) : (
+              userAttendance
+                .slice()
+                .reverse()
+                .map((r) => (
+                  <View
+                    key={r.id}
+                    style={[styles.recordCard, { backgroundColor: colors.card, borderColor: colors.border }]}
+                  >
+                    <View style={[styles.greenDot, { backgroundColor: colors.success }]} />
+                    <View style={styles.recordContent}>
+                      <Text style={[styles.recordClass, { color: colors.foreground }]}>
+                        {r.className}
+                      </Text>
+                      <Text style={[styles.recordDate, { color: colors.mutedForeground }]}>
+                        {r.date}
+                      </Text>
+                    </View>
+                    <Feather name="check-circle" size={18} color={colors.success} />
+                  </View>
+                ))
+            )}
+          </>
+        ) : (
+          <>
+            <TouchableOpacity
+              style={[styles.bigCard, { backgroundColor: colors.primary }]}
+              onPress={() => setScreen("generate")}
+              testID="generate-qr-button"
+            >
+              <View style={styles.bigCardIcon}>
+                <Feather name="grid" size={36} color="#ffffff" />
+              </View>
+              <Text style={styles.bigCardTitle}>Generate QR Code</Text>
+              <Text style={styles.bigCardSub}>Create a timed QR code for attendance tracking</Text>
+            </TouchableOpacity>
+
+            {qrSession && (
+              <TouchableOpacity
+                style={[styles.activeQRBanner, { backgroundColor: colors.success + "20", borderColor: colors.success }]}
+                onPress={() => setScreen("qr_display")}
+              >
+                <View style={styles.activeQRRow}>
+                  <View style={styles.pulsingDot}>
+                    <View style={[styles.dot, { backgroundColor: colors.success }]} />
+                  </View>
+                  <View style={styles.flex}>
+                    <Text style={[styles.activeQRTitle, { color: colors.success }]}>
+                      Active QR — {qrSession.className}
+                    </Text>
+                    <Text style={[styles.activeQRTime, { color: colors.mutedForeground }]}>
+                      Expires in {Math.floor(timeLeft / 60)}:{String(timeLeft % 60).padStart(2, "0")}
+                    </Text>
+                  </View>
+                  <Feather name="chevron-right" size={18} color={colors.success} />
+                </View>
+              </TouchableOpacity>
+            )}
+          </>
+        )}
+      </ScrollView>
+    );
+  }
+
+  function renderScanner() {
+    return (
+      <View style={[styles.fullScreen, { backgroundColor: colors.background, paddingTop: topPad }]}>
+        <View style={styles.navBar}>
+          <TouchableOpacity onPress={() => setScreen("home")}>
+            <Feather name="arrow-left" size={24} color={colors.foreground} />
+          </TouchableOpacity>
+          <Text style={[styles.navTitle, { color: colors.foreground }]}>Scan QR Code</Text>
+          <View style={{ width: 24 }} />
+        </View>
+        <View style={styles.scannerContent}>
+          <View style={[styles.scanFrame, { borderColor: colors.primary }]}>
+            <View style={[styles.corner, styles.cornerTL, { borderColor: colors.primary }]} />
+            <View style={[styles.corner, styles.cornerTR, { borderColor: colors.primary }]} />
+            <View style={[styles.corner, styles.cornerBL, { borderColor: colors.primary }]} />
+            <View style={[styles.corner, styles.cornerBR, { borderColor: colors.primary }]} />
+            <Feather name="camera" size={48} color={colors.primary} style={styles.cameraIcon} />
+          </View>
+          <Text style={[styles.scanInstruction, { color: colors.mutedForeground }]}>
+            Scan the QR code shown by the servant
+          </Text>
+          <TouchableOpacity
+            style={[styles.simulateScanBtn, { backgroundColor: colors.primary }]}
+            onPress={handleScanQR}
+          >
+            <Feather name="check" size={20} color="#ffffff" />
+            <Text style={styles.simulateScanText}>Mark Attendance</Text>
+          </TouchableOpacity>
+          <Text style={[styles.qrHint, { color: colors.mutedForeground }]}>
+            (On device: camera scanner coming soon — tap button above to mark attendance using active QR session)
+          </Text>
+        </View>
+      </View>
+    );
+  }
+
+  function renderSuccess() {
+    return (
+      <View
+        style={[
+          styles.fullScreen,
+          styles.centered,
+          { backgroundColor: colors.background, paddingTop: topPad },
+        ]}
+      >
+        <View style={[styles.successCircle, { backgroundColor: colors.success + "20" }]}>
+          <Feather name="check-circle" size={64} color={colors.success} />
+        </View>
+        <Text style={[styles.successTitle, { color: colors.foreground }]}>
+          Attendance Recorded!
+        </Text>
+        <Text style={[styles.successSub, { color: colors.mutedForeground }]}>
+          Your attendance has been successfully recorded.
+        </Text>
+        <View style={[styles.successDetails, { backgroundColor: colors.card, borderColor: colors.border }]}>
+          <View style={styles.detailRow}>
+            <Feather name="calendar" size={16} color={colors.primary} />
+            <Text style={[styles.detailText, { color: colors.foreground }]}>
+              {successDetails.date}
+            </Text>
+          </View>
+          <View style={styles.detailRow}>
+            <Feather name="users" size={16} color={colors.primary} />
+            <Text style={[styles.detailText, { color: colors.foreground }]}>
+              {successDetails.className}
+            </Text>
+          </View>
+        </View>
+        <TouchableOpacity
+          style={[styles.homeButton, { backgroundColor: colors.primary }]}
+          onPress={() => setScreen("home")}
+        >
+          <Text style={styles.homeButtonText}>Back to Home</Text>
+        </TouchableOpacity>
+      </View>
+    );
+  }
+
+  function renderGenerate() {
+    return (
+      <View style={[styles.fullScreen, { backgroundColor: colors.background, paddingTop: topPad }]}>
+        <View style={styles.navBar}>
+          <TouchableOpacity onPress={() => setScreen("home")}>
+            <Feather name="arrow-left" size={24} color={colors.foreground} />
+          </TouchableOpacity>
+          <Text style={[styles.navTitle, { color: colors.foreground }]}>Generate QR</Text>
+          <View style={{ width: 24 }} />
+        </View>
+        <ScrollView contentContainerStyle={styles.generateContent}>
+          <Text style={[styles.generateLabel, { color: colors.mutedForeground }]}>Select Class</Text>
+          {["Grade 10", "Grade 11", "Grade 12", "Grade 10-12"].map((cls) => (
+            <TouchableOpacity
+              key={cls}
+              style={[
+                styles.classOption,
+                { backgroundColor: colors.card, borderColor: colors.border },
+                selectedClass === cls && { borderColor: colors.primary, backgroundColor: colors.primary + "10" },
+              ]}
+              onPress={() => setSelectedClass(cls)}
+            >
+              <Text
+                style={[
+                  styles.classOptionText,
+                  { color: colors.foreground },
+                  selectedClass === cls && { color: colors.primary, fontFamily: "Inter_600SemiBold" },
+                ]}
+              >
+                {cls}
+              </Text>
+              {selectedClass === cls && (
+                <Feather name="check-circle" size={18} color={colors.primary} />
+              )}
+            </TouchableOpacity>
+          ))}
+          <TouchableOpacity
+            style={[styles.generateButton, { backgroundColor: colors.primary }]}
+            onPress={handleGenerateQR}
+          >
+            <Feather name="grid" size={20} color="#ffffff" />
+            <Text style={styles.generateButtonText}>Generate Today's QR</Text>
+          </TouchableOpacity>
+        </ScrollView>
+      </View>
+    );
+  }
+
+  function renderQRDisplay() {
+    if (!qrSession) {
+      setScreen("home");
+      return null;
+    }
+    return (
+      <View
+        style={[
+          styles.fullScreen,
+          styles.centered,
+          { backgroundColor: colors.background, paddingTop: topPad },
+        ]}
+      >
+        <View style={styles.navBar}>
+          <TouchableOpacity onPress={() => setScreen("home")}>
+            <Feather name="arrow-left" size={24} color={colors.foreground} />
+          </TouchableOpacity>
+          <Text style={[styles.navTitle, { color: colors.foreground }]}>Attendance QR</Text>
+          <View style={{ width: 24 }} />
+        </View>
+        <View style={styles.qrDisplayContent}>
+          <Text style={[styles.qrClassName, { color: colors.foreground }]}>
+            {qrSession.className}
+          </Text>
+          <Text style={[styles.qrDate, { color: colors.mutedForeground }]}>
+            {new Date().toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" })}
+          </Text>
+          <View style={[styles.qrBox, { backgroundColor: "#ffffff", borderColor: colors.border }]}>
+            {QRCode ? (
+              <QRCodeBox value={qrSession.code} />
+            ) : (
+              <View style={styles.qrPlaceholder}>
+                <Feather name="grid" size={80} color={colors.primary} />
+                <Text style={[styles.qrCodeText, { color: colors.foreground }]}>
+                  {qrSession.code.slice(0, 12)}
+                </Text>
+              </View>
+            )}
+          </View>
+          <View style={[styles.timerRow, { backgroundColor: colors.muted }]}>
+            <Feather name="clock" size={16} color={timeLeft < 60 ? "#ef4444" : colors.primary} />
+            <Text
+              style={[
+                styles.timerText,
+                { color: timeLeft < 60 ? "#ef4444" : colors.primary },
+              ]}
+            >
+              Expires in {Math.floor(timeLeft / 60)}:{String(timeLeft % 60).padStart(2, "0")}
+            </Text>
+          </View>
+          <TouchableOpacity
+            style={[styles.endButton, { borderColor: "#ef4444" }]}
+            onPress={() => {
+              clearQR();
+              setScreen("home");
+            }}
+          >
+            <Text style={[styles.endButtonText, { color: "#ef4444" }]}>End Attendance</Text>
+          </TouchableOpacity>
+        </View>
+      </View>
+    );
+  }
+
+  return (
+    <View style={[styles.container, { backgroundColor: colors.background }]}>
+      {screen === "home" && renderHome()}
+      {screen === "scanner" && renderScanner()}
+      {screen === "success" && renderSuccess()}
+      {screen === "generate" && renderGenerate()}
+      {screen === "qr_display" && renderQRDisplay()}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: { flex: 1 },
+  flex: { flex: 1 },
+  scrollContent: { paddingHorizontal: 20, gap: 14 },
+  fullScreen: { flex: 1 },
+  centered: { alignItems: "center", justifyContent: "center" },
+  screenTitle: { fontSize: 26, fontFamily: "Inter_700Bold", letterSpacing: -0.5, marginBottom: 4 },
+  bigCard: {
+    borderRadius: 20,
+    padding: 28,
+    alignItems: "center",
+    gap: 12,
+  },
+  bigCardIcon: {
+    width: 72,
+    height: 72,
+    borderRadius: 36,
+    backgroundColor: "rgba(255,255,255,0.2)",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  bigCardTitle: { fontSize: 20, fontFamily: "Inter_700Bold", color: "#ffffff", textAlign: "center" },
+  bigCardSub: { fontSize: 14, fontFamily: "Inter_400Regular", color: "rgba(255,255,255,0.8)", textAlign: "center" },
+  sectionHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: 8 },
+  sectionTitle: { fontSize: 17, fontFamily: "Inter_600SemiBold" },
+  countBadge: { fontSize: 12, fontFamily: "Inter_500Medium", paddingHorizontal: 10, paddingVertical: 4, borderRadius: 20 },
+  emptyState: { alignItems: "center", gap: 10, padding: 32, borderRadius: 16, borderWidth: 1, borderStyle: "dashed" },
+  emptyText: { fontSize: 14, fontFamily: "Inter_400Regular" },
+  recordCard: { flexDirection: "row", alignItems: "center", gap: 12, padding: 14, borderRadius: 14, borderWidth: 1 },
+  greenDot: { width: 8, height: 8, borderRadius: 4 },
+  recordContent: { flex: 1 },
+  recordClass: { fontSize: 15, fontFamily: "Inter_600SemiBold" },
+  recordDate: { fontSize: 12, fontFamily: "Inter_400Regular", marginTop: 2 },
+  activeQRBanner: { borderRadius: 14, padding: 14, borderWidth: 1 },
+  activeQRRow: { flexDirection: "row", alignItems: "center", gap: 10 },
+  pulsingDot: { width: 20, height: 20, alignItems: "center", justifyContent: "center" },
+  dot: { width: 10, height: 10, borderRadius: 5 },
+  activeQRTitle: { fontSize: 14, fontFamily: "Inter_600SemiBold" },
+  activeQRTime: { fontSize: 12, fontFamily: "Inter_400Regular", marginTop: 2 },
+  navBar: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 20, paddingVertical: 12 },
+  navTitle: { fontSize: 17, fontFamily: "Inter_600SemiBold" },
+  scannerContent: { flex: 1, alignItems: "center", justifyContent: "center", gap: 24, paddingHorizontal: 28 },
+  scanFrame: { width: 220, height: 220, alignItems: "center", justifyContent: "center", borderWidth: 2, borderRadius: 16, position: "relative" },
+  corner: { position: "absolute", width: 24, height: 24, borderWidth: 3 },
+  cornerTL: { top: -2, left: -2, borderBottomWidth: 0, borderRightWidth: 0, borderTopLeftRadius: 6 },
+  cornerTR: { top: -2, right: -2, borderBottomWidth: 0, borderLeftWidth: 0, borderTopRightRadius: 6 },
+  cornerBL: { bottom: -2, left: -2, borderTopWidth: 0, borderRightWidth: 0, borderBottomLeftRadius: 6 },
+  cornerBR: { bottom: -2, right: -2, borderTopWidth: 0, borderLeftWidth: 0, borderBottomRightRadius: 6 },
+  cameraIcon: { opacity: 0.3 },
+  scanInstruction: { fontSize: 15, fontFamily: "Inter_400Regular", textAlign: "center" },
+  simulateScanBtn: { flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 28, paddingVertical: 14, borderRadius: 14 },
+  simulateScanText: { color: "#ffffff", fontSize: 16, fontFamily: "Inter_600SemiBold" },
+  qrHint: { fontSize: 12, fontFamily: "Inter_400Regular", textAlign: "center", lineHeight: 18 },
+  successCircle: { width: 120, height: 120, borderRadius: 60, alignItems: "center", justifyContent: "center", marginBottom: 16 },
+  successTitle: { fontSize: 24, fontFamily: "Inter_700Bold" },
+  successSub: { fontSize: 14, fontFamily: "Inter_400Regular", textAlign: "center", paddingHorizontal: 32 },
+  successDetails: { borderRadius: 14, padding: 16, gap: 10, borderWidth: 1, width: "85%", marginTop: 8 },
+  detailRow: { flexDirection: "row", alignItems: "center", gap: 10 },
+  detailText: { fontSize: 14, fontFamily: "Inter_500Medium" },
+  homeButton: { paddingHorizontal: 32, paddingVertical: 14, borderRadius: 14, marginTop: 16 },
+  homeButtonText: { color: "#ffffff", fontSize: 16, fontFamily: "Inter_600SemiBold" },
+  generateContent: { paddingHorizontal: 20, paddingTop: 8, gap: 12, paddingBottom: 40 },
+  generateLabel: { fontSize: 13, fontFamily: "Inter_500Medium", textTransform: "uppercase", letterSpacing: 0.5, marginBottom: 4 },
+  classOption: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", padding: 16, borderRadius: 14, borderWidth: 1 },
+  classOptionText: { fontSize: 15, fontFamily: "Inter_500Medium" },
+  generateButton: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 10, padding: 16, borderRadius: 14, marginTop: 8 },
+  generateButtonText: { color: "#ffffff", fontSize: 16, fontFamily: "Inter_600SemiBold" },
+  qrDisplayContent: { flex: 1, alignItems: "center", justifyContent: "center", gap: 16, paddingHorizontal: 28 },
+  qrClassName: { fontSize: 22, fontFamily: "Inter_700Bold" },
+  qrDate: { fontSize: 14, fontFamily: "Inter_400Regular" },
+  qrBox: { padding: 20, borderRadius: 16, borderWidth: 1, alignItems: "center", justifyContent: "center" },
+  qrPlaceholder: { alignItems: "center", gap: 12 },
+  qrCodeText: { fontSize: 12, fontFamily: "Inter_400Regular", letterSpacing: 2 },
+  timerRow: { flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 20, paddingVertical: 10, borderRadius: 20 },
+  timerText: { fontSize: 15, fontFamily: "Inter_600SemiBold" },
+  endButton: { paddingHorizontal: 28, paddingVertical: 12, borderRadius: 12, borderWidth: 1.5 },
+  endButtonText: { fontSize: 15, fontFamily: "Inter_600SemiBold" },
+});

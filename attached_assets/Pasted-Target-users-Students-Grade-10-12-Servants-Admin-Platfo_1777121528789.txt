@@ -1,0 +1,388 @@
+Target users: Students (Grade 10–12), Servants, Admin
+Platforms: Mobile-first (Android & iOS)
+Style: Clean, modern, calm, church-friendly (not childish)
+
+
+---
+
+1. App Entry & Core Structure
+
+Bottom Navigation (Students & Servants):
+
+Home
+
+Attendance
+
+Bible
+
+Announcements
+
+Trips
+
+
+Admin has extra tools (hidden role-based UI).
+
+
+---
+
+2. Login / Onboarding Screens
+
+Screen: Welcome / Login
+
+Church logo at top
+
+App name: Sunday School
+
+Login options:
+
+Phone number + OTP
+
+OR Email + Password
+
+
+Small text:
+
+“For registered students only”
+
+
+Soft background (light beige / off-white)
+
+
+
+---
+
+3. Home Dashboard
+
+Screen: Home
+
+Top section
+
+Greeting:
+
+> “Good Evening, Pola”
+
+
+
+Small subtitle:
+
+> “Grade 12 – St. Mark Sunday School”
+
+
+
+
+Cards (vertical scroll)
+
+1. Today’s Verse
+
+NKJV verse
+
+Reference below
+
+Light card with icon 📖
+
+
+
+2. Next Meeting
+
+Day + Time
+
+Location
+
+Countdown badge (e.g., “2 days left”)
+
+
+
+3. Quick Actions (icons row)
+
+Scan Attendance
+
+Open Bible
+
+Announcements
+
+Trips
+
+
+
+
+
+---
+
+4. Attendance (QR Code System)
+
+Screen A: Attendance Home
+
+Big card:
+
+“Mark Your Attendance”
+
+
+Button:
+
+Scan QR Code
+
+
+
+Screen B: QR Scanner
+
+Camera view
+
+Square scan frame
+
+Instruction text:
+
+> “Scan the QR code shown by the servant”
+
+
+
+
+Screen C: Attendance Success
+
+Green check icon ✅
+
+Message:
+
+> “Attendance Recorded Successfully”
+
+
+
+Details:
+
+Date
+
+Class
+
+
+Button: “Back to Home”
+
+
+
+---
+
+Admin / Servant Attendance Screen
+
+Generate QR Code
+
+Button: “Generate Today’s QR”
+
+QR valid for:
+
+5–10 minutes
+
+
+Shows:
+
+Date
+
+Class
+
+
+Button: “End Attendance”
+
+
+
+---
+
+5. Bible Section
+
+Screen: Bible Home
+
+Book selector (dropdown)
+
+Chapter selector (horizontal numbers)
+
+NKJV label visible
+
+
+Verse View
+
+Clean text
+
+Adjustable font size (A– / A+)
+
+Highlight verse (optional future)
+
+Share icon
+
+
+Bottom mini-toolbar
+
+Search 🔍
+
+Bookmarks ⭐
+
+
+
+---
+
+6. Announcements
+
+Screen: Announcements List
+
+Vertical cards Each card contains:
+
+Title
+
+Short preview text
+
+Date
+
+Category badge:
+
+“Important”
+
+“Reminder”
+
+“Event”
+
+
+
+Screen: Announcement Details
+
+Full text
+
+Images (optional)
+
+Attachment icon (PDF / image)
+
+Posted by:
+
+> “Sunday School Servants”
+
+
+
+
+
+---
+
+7. Upcoming Trips & Activities
+
+Screen: Trips List
+
+Trip cards include:
+
+Cover image
+
+Trip name
+
+Date range
+
+Location
+
+Status badge:
+
+Upcoming
+
+Registration Open
+
+Closed
+
+
+
+Screen: Trip Details
+
+Hero image
+
+Description
+
+Date & time
+
+Location
+
+Cost (if any)
+
+What to bring
+
+Button:
+
+Register Interest
+
+OR Coming Soon
+
+
+
+
+---
+
+8. Profile / Settings
+
+Screen: Profile
+
+Student photo / initials
+
+Name
+
+Grade
+
+Church / Class
+
+
+Options
+
+Attendance history
+
+Notifications toggle
+
+Dark mode (optional)
+
+Logout
+
+
+
+---
+
+9. Notifications UI
+
+Push Notification Style
+
+Announcement posted
+
+Attendance window opened
+
+Trip registration opened
+
+
+
+---
+
+10. Design System Guidelines
+
+Colors
+
+Primary: Deep Blue / Church Navy
+
+Secondary: Gold / Warm Beige
+
+Success: Soft Green
+
+Background: Off-white
+
+
+Typography
+
+Headings: Modern Sans (Inter / SF Pro)
+
+Bible text: Readable serif or clean sans
+
+
+Icons
+
+Simple line icons
+
+No childish illustrations
+
+
+
+---
+
+11. UX Notes (Important for Designer)
+
+App must feel respectful, calm, modern
+
+No cartoonish elements
+
+Easy for teens & servants
+
+QR scan must be 1-tap flow
+
+Bible reading must be distraction-free

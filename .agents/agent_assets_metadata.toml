@@ -1,0 +1,14 @@
+uploads = []
+outputs = []
+
+[[generated]]
+id = "uPikKZ6SRaQwJArVqN9bb"
+uri = "file://artifacts/sunday-school/assets/images/icon.png"
+type = "image"
+title = "sunday school app icon"
+
+[[generated]]
+id = "diKUAKV41OazEeprLZ0g0"
+uri = "file://artifacts/sunday-school/assets/images/trip-hero.png"
+type = "image"
+title = "church trip hero background"
