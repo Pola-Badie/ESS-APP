@@ -113,6 +113,11 @@ function TaskCard({
             <Text style={[styles.submissionLabel, { color: colors.primary }]}>
               Submitted · {task.submission.submittedAt}
             </Text>
+            {task.submission.isEdited && (
+              <View style={[styles.editedBadge, { backgroundColor: colors.primary + "18" }]}>
+                <Text style={[styles.editedBadgeText, { color: colors.primary }]}>Edited</Text>
+              </View>
+            )}
             <Feather name="chevron-right" size={13} color={colors.primary} style={{ marginLeft: "auto" }} />
           </View>
           {task.submission.comment ? (
@@ -300,6 +305,8 @@ const styles = StyleSheet.create({
   submissionBox: { margin: 12, marginTop: 0, borderRadius: 10, borderWidth: 1, padding: 12, gap: 8 },
   submissionHeader: { flexDirection: "row", alignItems: "center", gap: 6 },
   submissionLabel: { fontSize: 12, fontFamily: "Inter_600SemiBold" },
+  editedBadge: { paddingHorizontal: 7, paddingVertical: 2, borderRadius: 6 },
+  editedBadgeText: { fontSize: 10, fontFamily: "Inter_600SemiBold", textTransform: "uppercase", letterSpacing: 0.4 },
   submissionComment: { fontSize: 13, fontFamily: "Inter_400Regular", lineHeight: 18, fontStyle: "italic" },
   fileList: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
   fileChip: { flexDirection: "row", alignItems: "center", gap: 5, paddingHorizontal: 10, paddingVertical: 5, borderRadius: 8, borderWidth: 1 },

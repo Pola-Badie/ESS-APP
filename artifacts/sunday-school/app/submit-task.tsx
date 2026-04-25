@@ -3,6 +3,7 @@ import * as Haptics from "expo-haptics";
 import { router, useLocalSearchParams } from "expo-router";
 import React, { useState } from "react";
 import {
+  Alert,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
@@ -25,22 +26,18 @@ const MOCK_FILE_OPTIONS = [
   "worksheet.pdf",
 ];
 
-const STATUS_COLORS: Record<string, { bg: string; text: string }> = {
-  Submitted: { bg: "#3b82f618", text: "#2563eb" },
-  Reviewed: { bg: "#4caf7a18", text: "#4caf7a" },
-};
-
 export default function SubmitTaskScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { tasks, submitTask } = useAppData();
+  const { tasks, submitTask, deleteSubmission } = useAppData();
 
   const task = tasks.find((t) => t.id === id);
 
+  const [editMode, setEditMode] = useState(false);
   const [comment, setComment] = useState("");
   const [selectedFiles, setSelectedFiles] = useState<string[]>([]);
-  const [submitting, setSubmitting] = useState(false);
+  const [saving, setSaving] = useState(false);
 
   if (!task) {
     return (
@@ -50,20 +47,34 @@ export default function SubmitTaskScreen() {
     );
   }
 
-  const isReadOnly = task.status !== "Pending";
+  const isPending = task.status === "Pending";
+  const isSubmitted = task.status === "Submitted";
+  const isReviewed = task.status === "Reviewed";
+  const isFormMode = isPending || editMode;
+
+  function enterEditMode() {
+    setComment(task.submission?.comment ?? "");
+    setSelectedFiles(task.submission?.fileNames ?? []);
+    setEditMode(true);
+  }
+
+  function cancelEdit() {
+    setEditMode(false);
+    setComment("");
+    setSelectedFiles([]);
+  }
 
   function toggleFile(name: string) {
-    if (isReadOnly) return;
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     setSelectedFiles((prev) =>
       prev.includes(name) ? prev.filter((f) => f !== name) : [...prev, name]
     );
   }
 
-  async function handleSubmit() {
+  async function handleSave() {
     if (!comment.trim() && selectedFiles.length === 0) return;
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-    setSubmitting(true);
+    setSaving(true);
 
     const now = new Date().toLocaleDateString("en-US", {
       month: "short",
@@ -78,15 +89,52 @@ export default function SubmitTaskScreen() {
     });
 
     setTimeout(() => {
-      setSubmitting(false);
-      router.back();
+      setSaving(false);
+      if (editMode) {
+        setEditMode(false);
+      } else {
+        router.back();
+      }
     }, 400);
   }
 
-  const canSubmit = comment.trim().length > 0 || selectedFiles.length > 0;
-  const statusColors = STATUS_COLORS[task.status];
+  function handleDelete() {
+    if (Platform.OS === "web") {
+      deleteSubmission(id as string);
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+      router.back();
+    } else {
+      Alert.alert(
+        "Delete Submission",
+        "Are you sure you want to delete this submission? The task will go back to Pending.",
+        [
+          { text: "Cancel", style: "cancel" },
+          {
+            text: "Delete",
+            style: "destructive",
+            onPress: () => {
+              Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+              deleteSubmission(id as string);
+              router.back();
+            },
+          },
+        ]
+      );
+    }
+  }
 
-  const headerTitle = isReadOnly ? "Submission Details" : "Submit Work";
+  const canSave = comment.trim().length > 0 || selectedFiles.length > 0;
+
+  const headerTitle = isPending
+    ? "Submit Work"
+    : editMode
+    ? "Edit Submission"
+    : "Submission Details";
+
+  const statusBannerColor =
+    isReviewed
+      ? { bg: "#4caf7a18", text: "#4caf7a" }
+      : { bg: "#3b82f618", text: "#2563eb" };
 
   return (
     <KeyboardAvoidingView
@@ -102,8 +150,15 @@ export default function SubmitTaskScreen() {
           },
         ]}
       >
-        <TouchableOpacity onPress={() => router.back()} style={styles.closeBtn}>
-          <Feather name="x" size={22} color={colors.foreground} />
+        <TouchableOpacity
+          onPress={editMode ? cancelEdit : () => router.back()}
+          style={styles.closeBtn}
+        >
+          <Feather
+            name={editMode ? "arrow-left" : "x"}
+            size={22}
+            color={colors.foreground}
+          />
         </TouchableOpacity>
         <Text style={[styles.headerTitle, { color: colors.foreground }]}>
           {headerTitle}
@@ -119,20 +174,25 @@ export default function SubmitTaskScreen() {
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
-        {isReadOnly && statusColors && (
+        {!isFormMode && (
           <View
             style={[
               styles.statusBanner,
-              { backgroundColor: statusColors.bg, borderColor: statusColors.text + "44" },
+              {
+                backgroundColor: statusBannerColor.bg,
+                borderColor: statusBannerColor.text + "44",
+              },
             ]}
           >
             <Feather
-              name={task.status === "Reviewed" ? "check-circle" : "upload"}
+              name={isReviewed ? "check-circle" : "upload"}
               size={15}
-              color={statusColors.text}
+              color={statusBannerColor.text}
             />
-            <Text style={[styles.statusBannerText, { color: statusColors.text }]}>
-              {task.status === "Reviewed"
+            <Text
+              style={[styles.statusBannerText, { color: statusBannerColor.text }]}
+            >
+              {isReviewed
                 ? "This submission has been reviewed"
                 : "Your work has been submitted successfully"}
             </Text>
@@ -169,27 +229,10 @@ export default function SubmitTaskScreen() {
 
         <View style={styles.section}>
           <Text style={[styles.sectionLabel, { color: colors.foreground }]}>
-            {isReadOnly ? "Comment" : "Add a Comment"}
+            {isFormMode ? (isPending ? "Add a Comment" : "Edit Comment") : "Comment"}
           </Text>
 
-          {isReadOnly ? (
-            <View
-              style={[
-                styles.readOnlyBox,
-                { backgroundColor: colors.card, borderColor: colors.border },
-              ]}
-            >
-              {task.submission?.comment ? (
-                <Text style={[styles.readOnlyText, { color: colors.foreground }]}>
-                  {task.submission.comment}
-                </Text>
-              ) : (
-                <Text style={[styles.readOnlyText, { color: colors.mutedForeground, fontStyle: "italic" }]}>
-                  No comment provided.
-                </Text>
-              )}
-            </View>
-          ) : (
+          {isFormMode ? (
             <TextInput
               style={[
                 styles.textArea,
@@ -206,64 +249,45 @@ export default function SubmitTaskScreen() {
               textAlignVertical="top"
               value={comment}
               onChangeText={setComment}
+              autoFocus={editMode}
             />
+          ) : (
+            <View
+              style={[
+                styles.readOnlyBox,
+                { backgroundColor: colors.card, borderColor: colors.border },
+              ]}
+            >
+              {task.submission?.comment ? (
+                <Text style={[styles.readOnlyText, { color: colors.foreground }]}>
+                  {task.submission.comment}
+                </Text>
+              ) : (
+                <Text
+                  style={[
+                    styles.readOnlyText,
+                    { color: colors.mutedForeground, fontStyle: "italic" },
+                  ]}
+                >
+                  No comment provided.
+                </Text>
+              )}
+            </View>
           )}
         </View>
 
         <View style={styles.section}>
           <Text style={[styles.sectionLabel, { color: colors.foreground }]}>
-            {isReadOnly ? "Attached Files" : "Attach Files"}
+            {isFormMode ? (isPending ? "Attach Files" : "Edit Files") : "Attached Files"}
           </Text>
 
-          {!isReadOnly && (
+          {isFormMode && (
             <Text style={[styles.sectionHint, { color: colors.mutedForeground }]}>
               Select the files you are submitting (demo)
             </Text>
           )}
 
-          {isReadOnly ? (
-            task.submission && task.submission.fileNames.length > 0 ? (
-              <View style={styles.fileGrid}>
-                {task.submission.fileNames.map((name) => (
-                  <View
-                    key={name}
-                    style={[
-                      styles.fileOption,
-                      {
-                        backgroundColor: colors.primary + "12",
-                        borderColor: colors.primary + "55",
-                      },
-                    ]}
-                  >
-                    <Feather name="paperclip" size={13} color={colors.primary} />
-                    <Text
-                      style={[styles.fileName, { color: colors.foreground }]}
-                      numberOfLines={1}
-                    >
-                      {name}
-                    </Text>
-                    <Feather
-                      name="check"
-                      size={13}
-                      color={colors.primary}
-                      style={{ marginLeft: "auto" }}
-                    />
-                  </View>
-                ))}
-              </View>
-            ) : (
-              <View
-                style={[
-                  styles.readOnlyBox,
-                  { backgroundColor: colors.card, borderColor: colors.border },
-                ]}
-              >
-                <Text style={[styles.readOnlyText, { color: colors.mutedForeground, fontStyle: "italic" }]}>
-                  No files attached.
-                </Text>
-              </View>
-            )
-          ) : (
+          {isFormMode ? (
             <View style={styles.fileGrid}>
               {MOCK_FILE_OPTIONS.map((name) => {
                 const selected = selectedFiles.includes(name);
@@ -290,7 +314,9 @@ export default function SubmitTaskScreen() {
                     <Text
                       style={[
                         styles.fileName,
-                        { color: selected ? colors.primary : colors.foreground },
+                        {
+                          color: selected ? colors.primary : colors.foreground,
+                        },
                       ]}
                       numberOfLines={1}
                     >
@@ -308,42 +334,121 @@ export default function SubmitTaskScreen() {
                 );
               })}
             </View>
+          ) : task.submission && task.submission.fileNames.length > 0 ? (
+            <View style={styles.fileGrid}>
+              {task.submission.fileNames.map((name) => (
+                <View
+                  key={name}
+                  style={[
+                    styles.fileOption,
+                    {
+                      backgroundColor: colors.primary + "12",
+                      borderColor: colors.primary + "55",
+                    },
+                  ]}
+                >
+                  <Feather name="paperclip" size={13} color={colors.primary} />
+                  <Text
+                    style={[styles.fileName, { color: colors.foreground }]}
+                    numberOfLines={1}
+                  >
+                    {name}
+                  </Text>
+                  <Feather
+                    name="check"
+                    size={13}
+                    color={colors.primary}
+                    style={{ marginLeft: "auto" }}
+                  />
+                </View>
+              ))}
+            </View>
+          ) : (
+            <View
+              style={[
+                styles.readOnlyBox,
+                { backgroundColor: colors.card, borderColor: colors.border },
+              ]}
+            >
+              <Text
+                style={[
+                  styles.readOnlyText,
+                  { color: colors.mutedForeground, fontStyle: "italic" },
+                ]}
+              >
+                No files attached.
+              </Text>
+            </View>
           )}
         </View>
 
-        {!isReadOnly && (
+        {isFormMode && (
           <TouchableOpacity
             style={[
-              styles.submitBtn,
-              { backgroundColor: canSubmit ? colors.primary : colors.muted },
+              styles.primaryBtn,
+              { backgroundColor: canSave ? colors.primary : colors.muted },
             ]}
-            onPress={handleSubmit}
-            disabled={!canSubmit || submitting}
+            onPress={handleSave}
+            disabled={!canSave || saving}
             activeOpacity={0.8}
           >
             <Feather
-              name={submitting ? "loader" : "upload"}
+              name={saving ? "loader" : "upload"}
               size={18}
-              color={canSubmit ? "#ffffff" : colors.mutedForeground}
+              color={canSave ? "#ffffff" : colors.mutedForeground}
             />
             <Text
               style={[
-                styles.submitBtnText,
-                { color: canSubmit ? "#ffffff" : colors.mutedForeground },
+                styles.primaryBtnText,
+                { color: canSave ? "#ffffff" : colors.mutedForeground },
               ]}
             >
-              {submitting ? "Submitting…" : "Submit Work"}
+              {saving
+                ? editMode
+                  ? "Saving…"
+                  : "Submitting…"
+                : editMode
+                ? "Save Changes"
+                : "Submit Work"}
             </Text>
           </TouchableOpacity>
         )}
 
-        {isReadOnly && (
+        {!isFormMode && isSubmitted && (
+          <View style={styles.actionRow}>
+            <TouchableOpacity
+              style={[
+                styles.secondaryBtn,
+                { backgroundColor: colors.card, borderColor: colors.border },
+              ]}
+              onPress={handleDelete}
+              activeOpacity={0.8}
+            >
+              <Feather name="trash-2" size={16} color="#ef4444" />
+              <Text style={[styles.secondaryBtnText, { color: "#ef4444" }]}>
+                Delete
+              </Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={[styles.primaryBtn, { backgroundColor: colors.primary, flex: 1 }]}
+              onPress={enterEditMode}
+              activeOpacity={0.8}
+            >
+              <Feather name="edit-2" size={16} color="#ffffff" />
+              <Text style={[styles.primaryBtnText, { color: "#ffffff" }]}>
+                Edit Submission
+              </Text>
+            </TouchableOpacity>
+          </View>
+        )}
+
+        {!isFormMode && isReviewed && (
           <TouchableOpacity
-            style={[styles.submitBtn, { backgroundColor: colors.muted }]}
+            style={[styles.primaryBtn, { backgroundColor: colors.muted }]}
             onPress={() => router.back()}
             activeOpacity={0.8}
           >
-            <Text style={[styles.submitBtnText, { color: colors.mutedForeground }]}>
+            <Text style={[styles.primaryBtnText, { color: colors.mutedForeground }]}>
               Close
             </Text>
           </TouchableOpacity>
@@ -364,7 +469,12 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
   },
   headerTitle: { fontSize: 17, fontFamily: "Inter_600SemiBold" },
-  closeBtn: { width: 36, height: 36, alignItems: "center", justifyContent: "center" },
+  closeBtn: {
+    width: 36,
+    height: 36,
+    alignItems: "center",
+    justifyContent: "center",
+  },
   content: { paddingHorizontal: 20, paddingTop: 20, gap: 20 },
   statusBanner: {
     flexDirection: "row",
@@ -374,7 +484,12 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     borderWidth: 1,
   },
-  statusBannerText: { fontSize: 13, fontFamily: "Inter_500Medium", flex: 1, lineHeight: 18 },
+  statusBannerText: {
+    fontSize: 13,
+    fontFamily: "Inter_500Medium",
+    flex: 1,
+    lineHeight: 18,
+  },
   taskSummary: { borderRadius: 14, borderWidth: 1, padding: 14, gap: 6 },
   taskTitle: { fontSize: 15, fontFamily: "Inter_600SemiBold", lineHeight: 20 },
   metaRow: { flexDirection: "row", alignItems: "center", gap: 5 },
@@ -384,11 +499,7 @@ const styles = StyleSheet.create({
   section: { gap: 8 },
   sectionLabel: { fontSize: 14, fontFamily: "Inter_600SemiBold" },
   sectionHint: { fontSize: 12, fontFamily: "Inter_400Regular", marginTop: -4 },
-  readOnlyBox: {
-    borderRadius: 12,
-    borderWidth: 1,
-    padding: 14,
-  },
+  readOnlyBox: { borderRadius: 12, borderWidth: 1, padding: 14 },
   readOnlyText: { fontSize: 14, fontFamily: "Inter_400Regular", lineHeight: 21 },
   textArea: {
     borderRadius: 12,
@@ -410,7 +521,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   fileName: { fontSize: 13, fontFamily: "Inter_500Medium", flex: 1 },
-  submitBtn: {
+  primaryBtn: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
@@ -419,5 +530,21 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     marginTop: 4,
   },
-  submitBtnText: { fontSize: 16, fontFamily: "Inter_600SemiBold" },
+  primaryBtnText: { fontSize: 16, fontFamily: "Inter_600SemiBold" },
+  actionRow: {
+    flexDirection: "row",
+    gap: 10,
+    marginTop: 4,
+  },
+  secondaryBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+    paddingVertical: 14,
+    paddingHorizontal: 20,
+    borderRadius: 14,
+    borderWidth: 1,
+  },
+  secondaryBtnText: { fontSize: 15, fontFamily: "Inter_600SemiBold" },
 });

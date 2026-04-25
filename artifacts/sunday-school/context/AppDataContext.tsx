@@ -44,6 +44,7 @@ export interface TaskSubmission {
   comment: string;
   fileNames: string[];
   submittedAt: string;
+  isEdited?: boolean;
 }
 
 export interface Task {
@@ -205,6 +206,7 @@ interface AppDataContextType {
   getUserAttendance: (userId: string) => AttendanceRecord[];
   addTask: (t: Omit<Task, "id" | "createdAt" | "status">) => void;
   submitTask: (id: string, submission: TaskSubmission) => void;
+  deleteSubmission: (id: string) => void;
   markTaskReviewed: (id: string) => void;
   isLoadingData: boolean;
 }
@@ -223,6 +225,7 @@ const AppDataContext = createContext<AppDataContextType>({
   getUserAttendance: () => [],
   addTask: () => {},
   submitTask: () => {},
+  deleteSubmission: () => {},
   markTaskReviewed: () => {},
   isLoadingData: true,
 });
@@ -329,8 +332,20 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
   }
 
   function submitTask(id: string, submission: TaskSubmission) {
+    const existing = tasks.find((t) => t.id === id);
+    const isEdited = existing?.status === "Submitted" && !!existing.submission;
     const updated = tasks.map((t) =>
-      t.id === id ? { ...t, status: "Submitted" as const, submission } : t
+      t.id === id
+        ? { ...t, status: "Submitted" as const, submission: { ...submission, isEdited: isEdited || undefined } }
+        : t
+    );
+    setTasks(updated);
+    AsyncStorage.setItem(TASKS_KEY, JSON.stringify(updated));
+  }
+
+  function deleteSubmission(id: string) {
+    const updated = tasks.map((t) =>
+      t.id === id ? { ...t, status: "Pending" as const, submission: undefined } : t
     );
     setTasks(updated);
     AsyncStorage.setItem(TASKS_KEY, JSON.stringify(updated));
@@ -360,6 +375,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
         getUserAttendance,
         addTask,
         submitTask,
+        deleteSubmission,
         markTaskReviewed,
         isLoadingData,
       }}
