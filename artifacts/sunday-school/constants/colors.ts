@@ -1,75 +1,75 @@
 const colors = {
   light: {
-    text: "#1a2744",
-    tint: "#1e3a6e",
+    text: "#2c1a0e",
+    tint: "#7a4a2a",
 
-    background: "#f5f4f0",
-    foreground: "#1a2744",
+    background: "#faf7f2",
+    foreground: "#2c1a0e",
 
     card: "#ffffff",
-    cardForeground: "#1a2744",
+    cardForeground: "#2c1a0e",
 
-    primary: "#1e3a6e",
-    primaryForeground: "#ffffff",
+    primary: "#7a4a2a",
+    primaryForeground: "#fff8f0",
 
-    secondary: "#c9a84c",
-    secondaryForeground: "#ffffff",
+    secondary: "#c9a47a",
+    secondaryForeground: "#2c1a0e",
 
-    muted: "#ede9e1",
-    mutedForeground: "#7a7a8a",
+    muted: "#f0e8dc",
+    mutedForeground: "#9c7a5a",
 
-    accent: "#c9a84c",
-    accentForeground: "#1a2744",
+    accent: "#c9a47a",
+    accentForeground: "#2c1a0e",
 
-    destructive: "#ef4444",
+    destructive: "#c0392b",
     destructiveForeground: "#ffffff",
 
-    border: "#ddd9d0",
-    input: "#ede9e1",
+    border: "#e5d8c8",
+    input: "#ede3d6",
 
-    success: "#4caf7a",
+    success: "#5a8a5a",
     successForeground: "#ffffff",
 
     surface: "#ffffff",
-    overlay: "rgba(26,39,68,0.6)",
+    overlay: "rgba(44,26,14,0.55)",
   },
 
   dark: {
-    text: "#e8e4da",
-    tint: "#4a7fcb",
+    text: "#f5ede0",
+    tint: "#c9a47a",
 
-    background: "#0f1a30",
-    foreground: "#e8e4da",
+    background: "#1c1208",
+    foreground: "#f5ede0",
 
-    card: "#1a2744",
-    cardForeground: "#e8e4da",
+    card: "#2e1e10",
+    cardForeground: "#f5ede0",
 
-    primary: "#4a7fcb",
-    primaryForeground: "#ffffff",
+    primary: "#c9a47a",
+    primaryForeground: "#1c1208",
 
-    secondary: "#c9a84c",
-    secondaryForeground: "#0f1a30",
+    secondary: "#8b6040",
+    secondaryForeground: "#f5ede0",
 
-    muted: "#1e2d4a",
-    mutedForeground: "#8a8a9a",
+    muted: "#3a2415",
+    mutedForeground: "#b08060",
 
-    accent: "#c9a84c",
-    accentForeground: "#0f1a30",
+    accent: "#c9a47a",
+    accentForeground: "#1c1208",
 
-    destructive: "#ef4444",
+    destructive: "#c0392b",
     destructiveForeground: "#ffffff",
 
-    border: "#2a3a5a",
-    input: "#1e2d4a",
+    border: "#4a3020",
+    input: "#3a2415",
 
-    success: "#4caf7a",
+    success: "#5a8a5a",
     successForeground: "#ffffff",
 
-    surface: "#1a2744",
+    surface: "#2e1e10",
     overlay: "rgba(0,0,0,0.7)",
   },
 
-  radius: 12,
+  radius: 14,
 };
 
 export default colors;
