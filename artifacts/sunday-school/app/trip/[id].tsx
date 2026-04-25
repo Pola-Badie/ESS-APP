@@ -4,6 +4,7 @@ import { router, useLocalSearchParams } from "expo-router";
 import React from "react";
 import {
   Alert,
+  Image,
   Platform,
   ScrollView,
   StyleSheet,
@@ -11,10 +12,17 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
+
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAppData } from "@/context/AppDataContext";
 import { useAuth } from "@/context/AuthContext";
 import { useColors } from "@/hooks/useColors";
+
+const TRIP_IMAGES: Record<string, ReturnType<typeof require>> = {
+  "1": require("@/assets/images/trip-gem.jpg"),
+  "2": require("@/assets/images/trip-monastery.jpg"),
+  "3": require("@/assets/images/trip-beach.jpg"),
+};
 
 const STATUS_COLORS: Record<string, { bg: string; text: string }> = {
   "Registration Open": { bg: "#4caf7a20", text: "#4caf7a" },
@@ -70,9 +78,13 @@ export default function TripDetailScreen() {
         ]}
         showsVerticalScrollIndicator={false}
       >
-        <View style={[styles.imagePlaceholder, { backgroundColor: colors.muted }]}>
-          <Feather name="map" size={48} color={colors.mutedForeground} />
-        </View>
+        {TRIP_IMAGES[trip.id] ? (
+          <Image source={TRIP_IMAGES[trip.id]} style={styles.heroImage} resizeMode="cover" />
+        ) : (
+          <View style={[styles.imagePlaceholder, { backgroundColor: colors.muted }]}>
+            <Feather name="map" size={48} color={colors.mutedForeground} />
+          </View>
+        )}
 
         <View style={styles.titleRow}>
           <Text style={[styles.name, { color: colors.foreground }]}>{trip.name}</Text>
@@ -162,7 +174,8 @@ const styles = StyleSheet.create({
   navBar: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 20, paddingBottom: 12 },
   navTitle: { fontSize: 17, fontFamily: "Inter_600SemiBold" },
   content: { gap: 20, paddingHorizontal: 20 },
-  imagePlaceholder: { height: 180, borderRadius: 16, alignItems: "center", justifyContent: "center" },
+  heroImage: { width: "100%", height: 220 },
+  imagePlaceholder: { height: 220, alignItems: "center", justifyContent: "center" },
   titleRow: { flexDirection: "row", alignItems: "flex-start", justifyContent: "space-between", gap: 10 },
   name: { fontSize: 22, fontFamily: "Inter_700Bold", flex: 1, lineHeight: 28 },
   statusBadge: { paddingHorizontal: 10, paddingVertical: 5, borderRadius: 20, marginTop: 4 },

@@ -1,8 +1,14 @@
 import { Feather } from "@expo/vector-icons";
 import React from "react";
-import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { Image, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import type { Trip } from "@/context/AppDataContext";
 import { useColors } from "@/hooks/useColors";
+
+const TRIP_IMAGES: Record<string, ReturnType<typeof require>> = {
+  "1": require("@/assets/images/trip-gem.jpg"),
+  "2": require("@/assets/images/trip-monastery.jpg"),
+  "3": require("@/assets/images/trip-beach.jpg"),
+};
 
 const STATUS_COLORS: Record<Trip["status"], { bg: string; text: string }> = {
   "Registration Open": { bg: "#4caf7a20", text: "#4caf7a" },
@@ -18,6 +24,7 @@ interface Props {
 export function TripCard({ trip, onPress }: Props) {
   const colors = useColors();
   const statusStyle = STATUS_COLORS[trip.status];
+  const imageSource = TRIP_IMAGES[trip.id];
 
   return (
     <TouchableOpacity
@@ -26,9 +33,13 @@ export function TripCard({ trip, onPress }: Props) {
       activeOpacity={0.85}
     >
       <View style={styles.imageArea}>
-        <View style={[styles.imagePlaceholder, { backgroundColor: colors.muted }]}>
-          <Feather name="map" size={32} color={colors.mutedForeground} />
-        </View>
+        {imageSource ? (
+          <Image source={imageSource} style={styles.image} resizeMode="cover" />
+        ) : (
+          <View style={[styles.imagePlaceholder, { backgroundColor: colors.muted }]}>
+            <Feather name="map" size={32} color={colors.mutedForeground} />
+          </View>
+        )}
         <View style={[styles.statusBadge, { backgroundColor: statusStyle.bg }]}>
           <Text style={[styles.statusText, { color: statusStyle.text }]}>{trip.status}</Text>
         </View>
@@ -63,8 +74,12 @@ const styles = StyleSheet.create({
   imageArea: {
     position: "relative",
   },
+  image: {
+    width: "100%",
+    height: 160,
+  },
   imagePlaceholder: {
-    height: 140,
+    height: 160,
     alignItems: "center",
     justifyContent: "center",
   },
