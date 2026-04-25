@@ -19,11 +19,18 @@ import { useAppData } from "@/context/AppDataContext";
 import { useAuth } from "@/context/AuthContext";
 import { useColors } from "@/hooks/useColors";
 
-const QUICK_ACTIONS = [
+const STUDENT_QUICK_ACTIONS = [
   { icon: "camera" as const, label: "Attendance", route: "/(tabs)/attendance" as const },
   { icon: "book-open" as const, label: "Bible", route: "/(tabs)/bible" as const },
   { icon: "bell" as const, label: "News", route: "/(tabs)/announcements" as const },
   { icon: "map" as const, label: "Trips", route: "/(tabs)/trips" as const },
+];
+
+const SERVANT_QUICK_ACTIONS = [
+  { icon: "camera" as const, label: "Attendance", route: "/(tabs)/attendance" as const },
+  { icon: "clipboard" as const, label: "Prep", route: "/(tabs)/preparations" as const },
+  { icon: "bell" as const, label: "News", route: "/(tabs)/announcements" as const },
+  { icon: "book-open" as const, label: "Bible", route: "/(tabs)/bible" as const },
 ];
 
 function getGreeting() {

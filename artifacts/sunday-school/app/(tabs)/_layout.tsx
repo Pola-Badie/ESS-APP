@@ -7,8 +7,11 @@ import { Feather } from "@expo/vector-icons";
 import React from "react";
 import { Platform, StyleSheet, View, useColorScheme } from "react-native";
 import { useColors } from "@/hooks/useColors";
+import { useAuth } from "@/context/AuthContext";
 
 function NativeTabLayout() {
+  const { user } = useAuth();
+  const isServantOrAdmin = user?.role === "servant" || user?.role === "admin";
   return (
     <NativeTabs>
       <NativeTabs.Trigger name="index">
@@ -27,10 +30,17 @@ function NativeTabLayout() {
         <Icon sf={{ default: "bell", selected: "bell.fill" }} />
         <Label>News</Label>
       </NativeTabs.Trigger>
-      <NativeTabs.Trigger name="trips">
-        <Icon sf={{ default: "map", selected: "map.fill" }} />
-        <Label>Trips</Label>
-      </NativeTabs.Trigger>
+      {isServantOrAdmin ? (
+        <NativeTabs.Trigger name="preparations">
+          <Icon sf={{ default: "doc.text", selected: "doc.text.fill" }} />
+          <Label>Prep</Label>
+        </NativeTabs.Trigger>
+      ) : (
+        <NativeTabs.Trigger name="trips">
+          <Icon sf={{ default: "map", selected: "map.fill" }} />
+          <Label>Trips</Label>
+        </NativeTabs.Trigger>
+      )}
     </NativeTabs>
   );
 }
@@ -38,9 +48,11 @@ function NativeTabLayout() {
 function ClassicTabLayout() {
   const colors = useColors();
   const colorScheme = useColorScheme();
+  const { user } = useAuth();
   const isDark = colorScheme === "dark";
   const isIOS = Platform.OS === "ios";
   const isWeb = Platform.OS === "web";
+  const isServantOrAdmin = user?.role === "servant" || user?.role === "admin";
 
   return (
     <Tabs
@@ -122,11 +134,25 @@ function ClassicTabLayout() {
         name="trips"
         options={{
           title: "Trips",
+          href: isServantOrAdmin ? null : undefined,
           tabBarIcon: ({ color }) =>
             isIOS ? (
               <SymbolView name="map" tintColor={color} size={24} />
             ) : (
               <Feather name="map" size={22} color={color} />
+            ),
+        }}
+      />
+      <Tabs.Screen
+        name="preparations"
+        options={{
+          title: "Prep",
+          href: isServantOrAdmin ? undefined : null,
+          tabBarIcon: ({ color }) =>
+            isIOS ? (
+              <SymbolView name="doc.text" tintColor={color} size={24} />
+            ) : (
+              <Feather name="clipboard" size={22} color={color} />
             ),
         }}
       />

@@ -40,10 +40,26 @@ export interface QRSession {
   expiresIn: number;
 }
 
+export interface Preparation {
+  id: string;
+  servantId: string;
+  servantName: string;
+  gradeClass: string;
+  sundayDate: string;
+  topic: string;
+  bibleVerse: string;
+  objective: string;
+  materials: string;
+  notes: string;
+  submittedAt: string;
+  status: "Submitted" | "Reviewed";
+}
+
 const ANNOUNCEMENTS_KEY = "@ess_announcements";
 const TRIPS_KEY = "@ess_trips";
 const ATTENDANCE_KEY = "@ess_attendance";
 const QR_SESSION_KEY = "@ess_qr_session";
+const PREPARATIONS_KEY = "@ess_preparations";
 
 const DEFAULT_ANNOUNCEMENTS: Announcement[] = [
   {
@@ -122,12 +138,15 @@ interface AppDataContextType {
   trips: Trip[];
   attendanceRecords: AttendanceRecord[];
   qrSession: QRSession | null;
+  preparations: Preparation[];
   addAnnouncement: (a: Omit<Announcement, "id">) => void;
   markAttendance: (record: Omit<AttendanceRecord, "id">) => void;
   generateQR: (className: string) => QRSession;
   clearQR: () => void;
   registerForTrip: (tripId: string, userId: string) => void;
   getUserAttendance: (userId: string) => AttendanceRecord[];
+  addPreparation: (p: Omit<Preparation, "id" | "submittedAt" | "status">) => void;
+  markPreparationReviewed: (id: string) => void;
   isLoadingData: boolean;
 }
 
@@ -136,6 +155,7 @@ const AppDataContext = createContext<AppDataContextType>({
   trips: [],
   attendanceRecords: [],
   qrSession: null,
+  preparations: [],
   addAnnouncement: () => {},
   markAttendance: () => {},
   generateQR: () => ({
@@ -147,6 +167,8 @@ const AppDataContext = createContext<AppDataContextType>({
   clearQR: () => {},
   registerForTrip: () => {},
   getUserAttendance: () => [],
+  addPreparation: () => {},
+  markPreparationReviewed: () => {},
   isLoadingData: true,
 });
 
@@ -159,6 +181,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
   const [trips, setTrips] = useState<Trip[]>(DEFAULT_TRIPS);
   const [attendanceRecords, setAttendanceRecords] = useState<AttendanceRecord[]>([]);
   const [qrSession, setQrSession] = useState<QRSession | null>(null);
+  const [preparations, setPreparations] = useState<Preparation[]>([]);
   const [isLoadingData, setIsLoadingData] = useState(true);
 
   useEffect(() => {
@@ -167,15 +190,17 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
 
   async function loadData() {
     try {
-      const [annData, tripData, attData, qrData] = await Promise.all([
+      const [annData, tripData, attData, qrData, prepData] = await Promise.all([
         AsyncStorage.getItem(ANNOUNCEMENTS_KEY),
         AsyncStorage.getItem(TRIPS_KEY),
         AsyncStorage.getItem(ATTENDANCE_KEY),
         AsyncStorage.getItem(QR_SESSION_KEY),
+        AsyncStorage.getItem(PREPARATIONS_KEY),
       ]);
       if (annData) setAnnouncements(JSON.parse(annData));
       if (tripData) setTrips(JSON.parse(tripData));
       if (attData) setAttendanceRecords(JSON.parse(attData));
+      if (prepData) setPreparations(JSON.parse(prepData));
       if (qrData) {
         const session = JSON.parse(qrData) as QRSession;
         const age = Date.now() - session.generatedAt;
@@ -236,6 +261,30 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
     return attendanceRecords.filter((r) => r.userId === userId);
   }
 
+  function addPreparation(p: Omit<Preparation, "id" | "submittedAt" | "status">) {
+    const newPrep: Preparation = {
+      ...p,
+      id: generateId(),
+      submittedAt: new Date().toLocaleDateString("en-US", {
+        month: "long",
+        day: "numeric",
+        year: "numeric",
+      }),
+      status: "Submitted",
+    };
+    const updated = [newPrep, ...preparations];
+    setPreparations(updated);
+    AsyncStorage.setItem(PREPARATIONS_KEY, JSON.stringify(updated));
+  }
+
+  function markPreparationReviewed(id: string) {
+    const updated = preparations.map((p) =>
+      p.id === id ? { ...p, status: "Reviewed" as const } : p
+    );
+    setPreparations(updated);
+    AsyncStorage.setItem(PREPARATIONS_KEY, JSON.stringify(updated));
+  }
+
   return (
     <AppDataContext.Provider
       value={{
@@ -243,12 +292,15 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
         trips,
         attendanceRecords,
         qrSession,
+        preparations,
         addAnnouncement,
         markAttendance,
         generateQR,
         clearQR,
         registerForTrip,
         getUserAttendance,
+        addPreparation,
+        markPreparationReviewed,
         isLoadingData,
       }}
     >
