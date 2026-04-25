@@ -36,6 +36,12 @@ export default function ProfileScreen() {
   const attendanceCount = user ? getUserAttendance(user.id).length : 0;
 
   function handleLogout() {
+    if (Platform.OS === "web") {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+      logout();
+      router.replace("/login");
+      return;
+    }
     Alert.alert("Log Out", "Are you sure you want to log out?", [
       { text: "Cancel", style: "cancel" },
       {
