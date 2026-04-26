@@ -34,6 +34,20 @@ export default function AddTaskScreen() {
   const [dueDate, setDueDate] = useState("");
   const [assignedToId, setAssignedToId] = useState(MOCK_SERVANTS[0].id);
 
+  if (user?.role !== "admin") {
+    return (
+      <View style={[styles.container, { backgroundColor: colors.background, alignItems: "center", justifyContent: "center", gap: 12 }]}>
+        <Feather name="lock" size={32} color={colors.mutedForeground} />
+        <Text style={{ color: colors.mutedForeground, fontFamily: "Inter_400Regular", fontSize: 14 }}>
+          Only admins can assign tasks.
+        </Text>
+        <TouchableOpacity onPress={() => router.back()} style={{ paddingHorizontal: 24, paddingVertical: 10, borderRadius: 20, backgroundColor: colors.primary }}>
+          <Text style={{ color: "#ffffff", fontFamily: "Inter_600SemiBold", fontSize: 14 }}>Go Back</Text>
+        </TouchableOpacity>
+      </View>
+    );
+  }
+
   const topPad = Platform.OS === "web" ? 67 : insets.top;
   const canSubmit = title.trim() && description.trim() && dueDate.trim();
   const assignedTo = MOCK_SERVANTS.find((s) => s.id === assignedToId)!;

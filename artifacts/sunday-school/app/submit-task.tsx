@@ -15,6 +15,7 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAppData } from "@/context/AppDataContext";
+import { useAuth } from "@/context/AuthContext";
 import { useColors } from "@/hooks/useColors";
 
 const MOCK_FILE_OPTIONS = [
@@ -31,6 +32,7 @@ export default function SubmitTaskScreen() {
   const insets = useSafeAreaInsets();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { tasks, submitTask, deleteSubmission } = useAppData();
+  const { user } = useAuth();
 
   const task = tasks.find((t) => t.id === id);
 
@@ -47,10 +49,14 @@ export default function SubmitTaskScreen() {
     );
   }
 
+  const isOwner = user?.id === task.assignedToId;
+  const isAdmin = user?.role === "admin";
+
   const isPending = task.status === "Pending";
   const isSubmitted = task.status === "Submitted";
   const isReviewed = task.status === "Reviewed";
-  const isFormMode = isPending || editMode;
+
+  const isFormMode = (isPending && isOwner && !isAdmin) || (editMode && isOwner && !isAdmin);
 
   function enterEditMode() {
     setComment(task.submission?.comment ?? "");
@@ -414,7 +420,7 @@ export default function SubmitTaskScreen() {
           </TouchableOpacity>
         )}
 
-        {!isFormMode && isSubmitted && (
+        {!isFormMode && isSubmitted && isOwner && !isAdmin && (
           <View style={styles.actionRow}>
             <TouchableOpacity
               style={[
@@ -442,7 +448,7 @@ export default function SubmitTaskScreen() {
           </View>
         )}
 
-        {!isFormMode && isReviewed && (
+        {!isFormMode && !(isOwner && !isAdmin && isSubmitted) && (
           <TouchableOpacity
             style={[styles.primaryBtn, { backgroundColor: colors.muted }]}
             onPress={() => router.back()}
