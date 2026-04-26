@@ -20,7 +20,7 @@ import { VerseCard } from "@/components/VerseCard";
 import { useAppData } from "@/context/AppDataContext";
 import { ALL_SERVANTS, useAuth } from "@/context/AuthContext";
 import { useColors } from "@/hooks/useColors";
-import type { Task } from "@/context/AppDataContext";
+import type { AttendanceRecord, Task } from "@/context/AppDataContext";
 
 const MONTHS = [
   "January","February","March","April","May","June",
@@ -291,11 +291,86 @@ function TaskRow({ task, onPress }: { task: Task; onPress: () => void }) {
   );
 }
 
+const GRADE_COLORS: Record<string, string> = {
+  "Grade 10": "#3b82f6",
+  "Grade 11": "#8b5cf6",
+  "Grade 12": "#7a4a2a",
+};
+
+type AttendanceSession = {
+  date: string;
+  className: string;
+  students: { userId: string; userName: string }[];
+  timestamp: number;
+};
+
+function groupSessions(records: AttendanceRecord[]): AttendanceSession[] {
+  const map = new Map<string, AttendanceSession>();
+  for (const r of records) {
+    const key = `${r.date}||${r.className}`;
+    if (!map.has(key)) {
+      map.set(key, { date: r.date, className: r.className, students: [], timestamp: r.timestamp });
+    }
+    map.get(key)!.students.push({ userId: r.userId, userName: r.userName });
+  }
+  return Array.from(map.values()).sort((a, b) => b.timestamp - a.timestamp);
+}
+
+function AttendanceSessionCard({ session }: { session: AttendanceSession }) {
+  const colors = useColors();
+  const gradeColor = GRADE_COLORS[session.className] ?? colors.primary;
+  const shown = session.students.slice(0, 6);
+  const overflow = session.students.length - shown.length;
+  return (
+    <View style={[attStyles.sessionCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
+      <View style={[attStyles.sessionAccent, { backgroundColor: gradeColor }]} />
+      <View style={attStyles.sessionBody}>
+        <View style={attStyles.sessionTop}>
+          <View style={[attStyles.gradePill, { backgroundColor: gradeColor + "18" }]}>
+            <Text style={[attStyles.gradePillText, { color: gradeColor }]}>{session.className}</Text>
+          </View>
+          <View style={attStyles.sessionCountRow}>
+            <Feather name="users" size={12} color={colors.mutedForeground} />
+            <Text style={[attStyles.sessionCount, { color: colors.mutedForeground }]}>
+              {session.students.length} present
+            </Text>
+          </View>
+        </View>
+        <Text style={[attStyles.sessionDate, { color: colors.mutedForeground }]}>{session.date}</Text>
+        <View style={attStyles.bubblesRow}>
+          {shown.map((s) => (
+            <View key={s.userId} style={[attStyles.bubble, { backgroundColor: gradeColor + "20" }]}>
+              <Text style={[attStyles.bubbleText, { color: gradeColor }]}>
+                {s.userName.split(" ").map((n) => n[0]).join("").slice(0, 2).toUpperCase()}
+              </Text>
+            </View>
+          ))}
+          {overflow > 0 && (
+            <View style={[attStyles.bubble, { backgroundColor: colors.muted }]}>
+              <Text style={[attStyles.bubbleText, { color: colors.mutedForeground }]}>+{overflow}</Text>
+            </View>
+          )}
+        </View>
+        <View style={attStyles.namesWrap}>
+          {shown.map((s, i) => (
+            <Text key={s.userId} style={[attStyles.studentName, { color: colors.foreground }]}>
+              {s.userName}{i < shown.length - 1 || overflow > 0 ? "," : ""}
+            </Text>
+          ))}
+          {overflow > 0 && (
+            <Text style={[attStyles.studentName, { color: colors.mutedForeground }]}>+{overflow} more</Text>
+          )}
+        </View>
+      </View>
+    </View>
+  );
+}
+
 export default function HomeScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const { user } = useAuth();
-  const { announcements, tasks, addTask } = useAppData();
+  const { announcements, tasks, addTask, attendanceRecords } = useAppData();
   const [refreshing, setRefreshing] = React.useState(false);
 
   const isAdmin = user?.role === "admin";
@@ -316,6 +391,13 @@ export default function HomeScreen() {
   const [pickerYear, setPickerYear] = useState(now.getFullYear());
   const [dateConfirmed, setDateConfirmed] = useState(false);
   const [assigning, setAssigning] = useState(false);
+
+  const [attGradeFilter, setAttGradeFilter] = useState<"All" | "Grade 10" | "Grade 11" | "Grade 12">("All");
+  const allSessions = groupSessions(attendanceRecords);
+  const filteredSessions = attGradeFilter === "All"
+    ? allSessions
+    : allSessions.filter((s) => s.className === attGradeFilter);
+  const shownSessions = filteredSessions.slice(0, 6);
 
   const formattedDate = dateConfirmed
     ? `${MONTHS[pickerMonth]} ${pickerDay}, ${pickerYear}`
@@ -674,7 +756,65 @@ export default function HomeScreen() {
         </>
       )}
 
-      <View style={styles.sectionHeader}>
+      {isAdmin && (
+        <>
+          <View style={[styles.sectionHeader, { marginTop: 8 }]}>
+            <View style={styles.sectionTitleRow}>
+              <Text style={[styles.sectionTitle, { color: colors.foreground }]}>Attendance History</Text>
+              {allSessions.length > 0 && (
+                <View style={[styles.countPill, { backgroundColor: colors.primary + "18" }]}>
+                  <Text style={[styles.countPillText, { color: colors.primary }]}>
+                    {allSessions.length} sessions
+                  </Text>
+                </View>
+              )}
+            </View>
+            <TouchableOpacity onPress={() => router.push("/(tabs)/attendance")}>
+              <Text style={[styles.seeAll, { color: colors.primary }]}>QR</Text>
+            </TouchableOpacity>
+          </View>
+
+          <View style={attStyles.gradeFilterRow}>
+            {(["All", "Grade 10", "Grade 11", "Grade 12"] as const).map((g) => {
+              const active = attGradeFilter === g;
+              const gradeCol = g === "All" ? colors.primary : GRADE_COLORS[g];
+              return (
+                <TouchableOpacity
+                  key={g}
+                  style={[
+                    attStyles.gradeChip,
+                    { borderColor: active ? gradeCol : colors.border },
+                    active && { backgroundColor: gradeCol },
+                  ]}
+                  onPress={() => {
+                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                    setAttGradeFilter(g);
+                  }}
+                >
+                  <Text style={[attStyles.gradeChipText, { color: active ? "#fff" : colors.mutedForeground }]}>
+                    {g}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+
+          {shownSessions.length === 0 ? (
+            <View style={[styles.emptyBox, { backgroundColor: colors.card, borderColor: colors.border }]}>
+              <Feather name="calendar" size={26} color={colors.mutedForeground} />
+              <Text style={[styles.emptyText, { color: colors.mutedForeground }]}>No attendance records yet.</Text>
+            </View>
+          ) : (
+            <View style={attStyles.sessionList}>
+              {shownSessions.map((session, i) => (
+                <AttendanceSessionCard key={`${session.date}-${session.className}-${i}`} session={session} />
+              ))}
+            </View>
+          )}
+        </>
+      )}
+
+      <View style={[styles.sectionHeader, { marginTop: isAdmin ? 8 : 4 }]}>
         <Text style={[styles.sectionTitle, { color: colors.foreground }]}>Announcements</Text>
         <TouchableOpacity onPress={() => router.push("/(tabs)/announcements")}>
           <Text style={[styles.seeAll, { color: colors.primary }]}>See all</Text>
@@ -837,4 +977,36 @@ const styles = StyleSheet.create({
   taskRowTop: { flexDirection: "row", alignItems: "center", gap: 8 },
   taskRowTitle: { fontSize: 13, fontFamily: "Inter_600SemiBold", flex: 1, lineHeight: 18, minWidth: 0 },
   taskRowMeta: { flexDirection: "row", alignItems: "center", gap: 5 },
+});
+
+const attStyles = StyleSheet.create({
+  gradeFilterRow: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginBottom: 4 },
+  gradeChip: {
+    paddingHorizontal: 14,
+    paddingVertical: 7,
+    borderRadius: 20,
+    borderWidth: 1.5,
+  },
+  gradeChipText: { fontSize: 12, fontFamily: "Inter_600SemiBold" },
+
+  sessionList: { gap: 10 },
+  sessionCard: {
+    flexDirection: "row",
+    borderRadius: 14,
+    borderWidth: 1,
+    overflow: "hidden",
+  },
+  sessionAccent: { width: 4, alignSelf: "stretch" },
+  sessionBody: { flex: 1, padding: 12, gap: 6 },
+  sessionTop: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+  gradePill: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 10 },
+  gradePillText: { fontSize: 11, fontFamily: "Inter_700Bold", textTransform: "uppercase", letterSpacing: 0.3 },
+  sessionCountRow: { flexDirection: "row", alignItems: "center", gap: 4 },
+  sessionCount: { fontSize: 11, fontFamily: "Inter_500Medium" },
+  sessionDate: { fontSize: 11, fontFamily: "Inter_400Regular" },
+  bubblesRow: { flexDirection: "row", flexWrap: "wrap", gap: 6, marginTop: 2 },
+  bubble: { width: 30, height: 30, borderRadius: 15, alignItems: "center", justifyContent: "center" },
+  bubbleText: { fontSize: 10, fontFamily: "Inter_700Bold" },
+  namesWrap: { flexDirection: "row", flexWrap: "wrap", gap: 4 },
+  studentName: { fontSize: 11, fontFamily: "Inter_400Regular" },
 });

@@ -28,6 +28,7 @@ export interface Trip {
 export interface AttendanceRecord {
   id: string;
   userId: string;
+  userName: string;
   date: string;
   className: string;
   timestamp: number;
@@ -255,6 +256,41 @@ const DEFAULT_TRIPS: Trip[] = [
   },
 ];
 
+const DEFAULT_ATTENDANCE: AttendanceRecord[] = [
+  { id: "att1",  userId: "s12_1", userName: "Pola Hany",    date: "Sunday, April 27, 2026", className: "Grade 12", timestamp: 1745733600000 },
+  { id: "att2",  userId: "s12_2", userName: "Mary Emad",    date: "Sunday, April 27, 2026", className: "Grade 12", timestamp: 1745733660000 },
+  { id: "att3",  userId: "s12_3", userName: "Karim Raafat", date: "Sunday, April 27, 2026", className: "Grade 12", timestamp: 1745733720000 },
+  { id: "att4",  userId: "s11_1", userName: "Mina Aziz",    date: "Sunday, April 27, 2026", className: "Grade 11", timestamp: 1745733780000 },
+  { id: "att5",  userId: "s11_2", userName: "Nadia Raouf",  date: "Sunday, April 27, 2026", className: "Grade 11", timestamp: 1745733840000 },
+  { id: "att6",  userId: "s10_1", userName: "Marina Adel",  date: "Sunday, April 27, 2026", className: "Grade 10", timestamp: 1745733900000 },
+  { id: "att7",  userId: "s10_2", userName: "Bishoy Nader", date: "Sunday, April 27, 2026", className: "Grade 10", timestamp: 1745733960000 },
+  { id: "att8",  userId: "s10_3", userName: "Rana George",  date: "Sunday, April 27, 2026", className: "Grade 10", timestamp: 1745734020000 },
+
+  { id: "att9",  userId: "s12_1", userName: "Pola Hany",    date: "Sunday, April 20, 2026", className: "Grade 12", timestamp: 1745128800000 },
+  { id: "att10", userId: "s12_2", userName: "Mary Emad",    date: "Sunday, April 20, 2026", className: "Grade 12", timestamp: 1745128860000 },
+  { id: "att11", userId: "s11_1", userName: "Mina Aziz",    date: "Sunday, April 20, 2026", className: "Grade 11", timestamp: 1745128920000 },
+  { id: "att12", userId: "s11_2", userName: "Nadia Raouf",  date: "Sunday, April 20, 2026", className: "Grade 11", timestamp: 1745128980000 },
+  { id: "att13", userId: "s11_3", userName: "Youssef Hanna",date: "Sunday, April 20, 2026", className: "Grade 11", timestamp: 1745129040000 },
+  { id: "att14", userId: "s10_1", userName: "Marina Adel",  date: "Sunday, April 20, 2026", className: "Grade 10", timestamp: 1745129100000 },
+  { id: "att15", userId: "s10_2", userName: "Bishoy Nader", date: "Sunday, April 20, 2026", className: "Grade 10", timestamp: 1745129160000 },
+
+  { id: "att16", userId: "s10_1", userName: "Marina Adel",  date: "Sunday, April 13, 2026", className: "Grade 10", timestamp: 1744524000000 },
+  { id: "att17", userId: "s10_2", userName: "Bishoy Nader", date: "Sunday, April 13, 2026", className: "Grade 10", timestamp: 1744524060000 },
+  { id: "att18", userId: "s10_3", userName: "Rana George",  date: "Sunday, April 13, 2026", className: "Grade 10", timestamp: 1744524120000 },
+  { id: "att19", userId: "s11_1", userName: "Mina Aziz",    date: "Sunday, April 13, 2026", className: "Grade 11", timestamp: 1744524180000 },
+  { id: "att20", userId: "s11_3", userName: "Youssef Hanna",date: "Sunday, April 13, 2026", className: "Grade 11", timestamp: 1744524240000 },
+  { id: "att21", userId: "s12_1", userName: "Pola Hany",    date: "Sunday, April 13, 2026", className: "Grade 12", timestamp: 1744524300000 },
+  { id: "att22", userId: "s12_3", userName: "Karim Raafat", date: "Sunday, April 13, 2026", className: "Grade 12", timestamp: 1744524360000 },
+
+  { id: "att23", userId: "s12_1", userName: "Pola Hany",    date: "Sunday, April 6, 2026",  className: "Grade 12", timestamp: 1743919200000 },
+  { id: "att24", userId: "s12_3", userName: "Karim Raafat", date: "Sunday, April 6, 2026",  className: "Grade 12", timestamp: 1743919260000 },
+  { id: "att25", userId: "s11_2", userName: "Nadia Raouf",  date: "Sunday, April 6, 2026",  className: "Grade 11", timestamp: 1743919320000 },
+  { id: "att26", userId: "s10_1", userName: "Marina Adel",  date: "Sunday, April 6, 2026",  className: "Grade 10", timestamp: 1743919380000 },
+  { id: "att27", userId: "s10_2", userName: "Bishoy Nader", date: "Sunday, April 6, 2026",  className: "Grade 10", timestamp: 1743919440000 },
+];
+
+const ATTENDANCE_DEFAULTS_KEY = "@ess_attendance_defaults_v1";
+
 interface AppDataContextType {
   announcements: Announcement[];
   trips: Trip[];
@@ -324,7 +360,23 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       ]);
       if (annData) setAnnouncements(JSON.parse(annData));
       if (tripData) setTrips(JSON.parse(tripData));
-      if (attData) setAttendanceRecords(JSON.parse(attData));
+      const defaultsSeeded = await AsyncStorage.getItem(ATTENDANCE_DEFAULTS_KEY);
+      if (attData) {
+        const stored: AttendanceRecord[] = JSON.parse(attData);
+        if (!defaultsSeeded) {
+          const storedIds = new Set(stored.map((r) => r.id));
+          const merged = [...stored, ...DEFAULT_ATTENDANCE.filter((r) => !storedIds.has(r.id))];
+          setAttendanceRecords(merged);
+          AsyncStorage.setItem(ATTENDANCE_KEY, JSON.stringify(merged));
+          AsyncStorage.setItem(ATTENDANCE_DEFAULTS_KEY, "1");
+        } else {
+          setAttendanceRecords(stored);
+        }
+      } else {
+        setAttendanceRecords(DEFAULT_ATTENDANCE);
+        AsyncStorage.setItem(ATTENDANCE_KEY, JSON.stringify(DEFAULT_ATTENDANCE));
+        AsyncStorage.setItem(ATTENDANCE_DEFAULTS_KEY, "1");
+      }
       if (taskData) {
         const stored: Task[] = JSON.parse(taskData);
         const storedIds = new Set(stored.map((t) => t.id));

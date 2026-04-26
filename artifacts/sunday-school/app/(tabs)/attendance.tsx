@@ -78,6 +78,7 @@ export default function AttendanceScreen() {
       });
       markAttendance({
         userId: user.id,
+        userName: user.name,
         date: today,
         className: qrSession.className,
         timestamp: Date.now(),
