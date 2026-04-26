@@ -3,6 +3,7 @@ import * as Haptics from "expo-haptics";
 import React, { useEffect, useState } from "react";
 import {
   Alert,
+  Modal,
   Platform,
   ScrollView,
   StyleSheet,
@@ -25,35 +26,45 @@ try {
 const GRADES = ["Grade 10", "Grade 11", "Grade 12"] as const;
 type Grade = typeof GRADES[number];
 
-type GradeStat = { count: number; enrolled: number; pct: number; date: string };
+type GradeStat = { count: number; enrolled: number; pct: number; attendees: string[] };
 
-function computeStats(records: AttendanceRecord[]): {
-  overallDate: string;
-  overall: { count: number; enrolled: number; pct: number };
+function getAvailableDates(records: AttendanceRecord[]): { label: string; full: string; ts: number }[] {
+  const map = new Map<string, number>();
+  for (const r of records) {
+    if (!map.has(r.date) || r.timestamp > map.get(r.date)!) map.set(r.date, r.timestamp);
+  }
+  return [...map.entries()]
+    .sort((a, b) => b[1] - a[1])
+    .map(([full, ts]) => {
+      const parts = full.split(", ");
+      const short = parts.length >= 2 ? parts[1].replace(/\s*\d{4}$/, "") : full;
+      return { label: short, full, ts };
+    });
+}
+
+function computeStats(records: AttendanceRecord[], date: string): {
+  overall: { count: number; enrolled: number; pct: number; attendees: { name: string; grade: string }[] };
   byGrade: Partial<Record<Grade, GradeStat>>;
 } {
   const byGrade: Partial<Record<Grade, GradeStat>> = {};
   let overallCount = 0;
   let overallEnrolled = 0;
-  let overallDate = "";
-  let overallTs = 0;
+  const allAttendees: { name: string; grade: string }[] = [];
 
   for (const grade of GRADES) {
-    const recs = records.filter((r) => r.className === grade);
-    if (!recs.length) continue;
-    const latestTs = Math.max(...recs.map((r) => r.timestamp));
-    const latestDate = recs.find((r) => r.timestamp === latestTs)!.date;
-    const count = recs.filter((r) => r.date === latestDate).length;
+    const recs = records.filter((r) => r.className === grade && r.date === date);
+    const attendees = recs.map((r) => r.userName);
+    const count = attendees.length;
     const enrolled = GRADE_ENROLLMENT[grade] ?? count;
-    const pct = Math.round((count / enrolled) * 100);
-    byGrade[grade] = { count, enrolled, pct, date: latestDate };
+    const pct = enrolled > 0 ? Math.round((count / enrolled) * 100) : 0;
+    byGrade[grade] = { count, enrolled, pct, attendees };
     overallCount += count;
     overallEnrolled += enrolled;
-    if (latestTs > overallTs) { overallTs = latestTs; overallDate = latestDate; }
+    attendees.forEach((name) => allAttendees.push({ name, grade }));
   }
 
   const pct = overallEnrolled > 0 ? Math.round((overallCount / overallEnrolled) * 100) : 0;
-  return { overallDate, overall: { count: overallCount, enrolled: overallEnrolled, pct }, byGrade };
+  return { overall: { count: overallCount, enrolled: overallEnrolled, pct, attendees: allAttendees }, byGrade };
 }
 
 type AtRiskEntry = { userName: string; grade: string; lastSeen: string };
@@ -111,8 +122,20 @@ export default function AttendanceScreen() {
 
   const topPad = Platform.OS === "web" ? 67 : insets.top;
   const isServantOrAdmin = user?.role === "servant" || user?.role === "admin";
-  const stats = isServantOrAdmin ? computeStats(attendanceRecords) : null;
+  const availableDates = isServantOrAdmin ? getAvailableDates(attendanceRecords) : [];
+  const [selectedDate, setSelectedDate] = useState<string>("");
+  const activeDate = selectedDate || availableDates[0]?.full || "";
+  const stats = isServantOrAdmin && activeDate ? computeStats(attendanceRecords, activeDate) : null;
   const atRisk = isServantOrAdmin ? computeAtRisk(attendanceRecords) : [];
+
+  type DetailModal = {
+    title: string;
+    date: string;
+    attendees: { name: string; grade?: string }[];
+    count: number;
+    enrolled: number;
+  };
+  const [detailModal, setDetailModal] = useState<DetailModal | null>(null);
   const userAttendance = user ? getUserAttendance(user.id) : [];
 
   useEffect(() => {
@@ -263,49 +286,92 @@ export default function AttendanceScreen() {
             )}
 
             {/* ── Attendance Stats ─────────────────────────── */}
-            {stats && (
+            {availableDates.length > 0 && (
               <View style={[statStyles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
                 <View style={statStyles.cardHeader}>
                   <Feather name="bar-chart-2" size={16} color={colors.primary} />
-                  <Text style={[statStyles.cardTitle, { color: colors.foreground }]}>This Week's Attendance</Text>
-                </View>
-                <Text style={[statStyles.dateLabel, { color: colors.mutedForeground }]}>{stats.overallDate}</Text>
-
-                {/* Overall bar */}
-                <View style={statStyles.overallRow}>
-                  <Text style={[statStyles.overallCount, { color: colors.foreground }]}>
-                    {stats.overall.count}/{stats.overall.enrolled}
-                  </Text>
-                  <View style={statStyles.pctBadgeWrap}>
-                    <Text style={[statStyles.pctBig, { color: colors.primary }]}>{stats.overall.pct}%</Text>
-                    <Text style={[statStyles.pctLabel, { color: colors.mutedForeground }]}>overall</Text>
-                  </View>
-                </View>
-                <View style={[statStyles.bar, { backgroundColor: colors.muted }]}>
-                  <View style={[statStyles.barFill, { width: `${stats.overall.pct}%` as any, backgroundColor: colors.primary }]} />
+                  <Text style={[statStyles.cardTitle, { color: colors.foreground }]}>Attendance Stats</Text>
                 </View>
 
-                {/* Per-grade rows */}
-                <View style={[statStyles.divider, { backgroundColor: colors.border }]} />
-                {GRADES.map((g) => {
-                  const gs = stats.byGrade[g];
-                  if (!gs) return null;
-                  const gradeColors: Record<string, string> = { "Grade 10": "#3b82f6", "Grade 11": "#8b5cf6", "Grade 12": "#7a4a2a" };
-                  const gc = gradeColors[g] ?? colors.primary;
-                  return (
-                    <View key={g} style={statStyles.gradeRow}>
-                      <View style={[statStyles.gradeDot, { backgroundColor: gc }]} />
-                      <Text style={[statStyles.gradeName, { color: colors.foreground }]}>{g}</Text>
-                      <Text style={[statStyles.gradeCount, { color: colors.mutedForeground }]}>
-                        {gs.count}/{gs.enrolled}
+                {/* Date chips */}
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} style={statStyles.dateScroll} contentContainerStyle={statStyles.dateChips}>
+                  {availableDates.map((d) => {
+                    const active = activeDate === d.full;
+                    return (
+                      <TouchableOpacity
+                        key={d.full}
+                        onPress={() => setSelectedDate(d.full)}
+                        style={[statStyles.dateChip, { backgroundColor: active ? colors.primary : colors.muted }]}
+                      >
+                        <Text style={[statStyles.dateChipText, { color: active ? "#fff" : colors.mutedForeground }]}>
+                          {d.label}
+                        </Text>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </ScrollView>
+
+                {stats && (
+                  <>
+                    {/* Overall — tappable */}
+                    <TouchableOpacity
+                      style={statStyles.overallRow}
+                      onPress={() => setDetailModal({
+                        title: "All Grades",
+                        date: activeDate,
+                        attendees: stats.overall.attendees.map((a) => ({ name: a.name, grade: a.grade })),
+                        count: stats.overall.count,
+                        enrolled: stats.overall.enrolled,
+                      })}
+                      activeOpacity={0.7}
+                    >
+                      <Text style={[statStyles.overallCount, { color: colors.foreground }]}>
+                        {stats.overall.count}/{stats.overall.enrolled}
                       </Text>
-                      <View style={[statStyles.gradeBarBg, { backgroundColor: colors.muted }]}>
-                        <View style={[statStyles.gradeBarFill, { width: `${gs.pct}%` as any, backgroundColor: gc }]} />
+                      <View style={statStyles.pctBadgeWrap}>
+                        <Text style={[statStyles.pctBig, { color: colors.primary }]}>{stats.overall.pct}%</Text>
+                        <Text style={[statStyles.pctLabel, { color: colors.mutedForeground }]}>tap for details</Text>
                       </View>
-                      <Text style={[statStyles.gradePct, { color: gc }]}>{gs.pct}%</Text>
+                    </TouchableOpacity>
+                    <View style={[statStyles.bar, { backgroundColor: colors.muted }]}>
+                      <View style={[statStyles.barFill, { width: `${stats.overall.pct}%` as any, backgroundColor: colors.primary }]} />
                     </View>
-                  );
-                })}
+
+                    {/* Per-grade rows — each tappable */}
+                    <View style={[statStyles.divider, { backgroundColor: colors.border }]} />
+                    {GRADES.map((g) => {
+                      const gs = stats.byGrade[g];
+                      if (!gs) return null;
+                      const gradeColors: Record<string, string> = { "Grade 10": "#3b82f6", "Grade 11": "#8b5cf6", "Grade 12": "#7a4a2a" };
+                      const gc = gradeColors[g] ?? colors.primary;
+                      return (
+                        <TouchableOpacity
+                          key={g}
+                          style={statStyles.gradeRow}
+                          activeOpacity={0.7}
+                          onPress={() => setDetailModal({
+                            title: g,
+                            date: activeDate,
+                            attendees: gs.attendees.map((name) => ({ name })),
+                            count: gs.count,
+                            enrolled: gs.enrolled,
+                          })}
+                        >
+                          <View style={[statStyles.gradeDot, { backgroundColor: gc }]} />
+                          <Text style={[statStyles.gradeName, { color: colors.foreground }]}>{g}</Text>
+                          <Text style={[statStyles.gradeCount, { color: colors.mutedForeground }]}>
+                            {gs.count}/{gs.enrolled}
+                          </Text>
+                          <View style={[statStyles.gradeBarBg, { backgroundColor: colors.muted }]}>
+                            <View style={[statStyles.gradeBarFill, { width: `${gs.pct}%` as any, backgroundColor: gc }]} />
+                          </View>
+                          <Text style={[statStyles.gradePct, { color: gc }]}>{gs.pct}%</Text>
+                          <Feather name="chevron-right" size={12} color={colors.mutedForeground} />
+                        </TouchableOpacity>
+                      );
+                    })}
+                  </>
+                )}
               </View>
             )}
 
@@ -341,6 +407,80 @@ export default function AttendanceScreen() {
                 ))}
               </View>
             )}
+
+            {/* ── Detail Modal ─────────────────────────────── */}
+            <Modal
+              visible={detailModal !== null}
+              transparent
+              animationType="slide"
+              onRequestClose={() => setDetailModal(null)}
+            >
+              <TouchableOpacity
+                style={statStyles.modalBackdrop}
+                activeOpacity={1}
+                onPress={() => setDetailModal(null)}
+              >
+                <TouchableOpacity
+                  activeOpacity={1}
+                  style={[statStyles.modalSheet, { backgroundColor: colors.background }]}
+                  onPress={() => {}}
+                >
+                  {/* Handle bar */}
+                  <View style={[statStyles.modalHandle, { backgroundColor: colors.border }]} />
+
+                  {/* Header */}
+                  <View style={statStyles.modalHeader}>
+                    <View style={{ flex: 1 }}>
+                      <Text style={[statStyles.modalTitle, { color: colors.foreground }]}>
+                        {detailModal?.title}
+                      </Text>
+                      <Text style={[statStyles.modalSub, { color: colors.mutedForeground }]}>
+                        {detailModal?.date}
+                      </Text>
+                    </View>
+                    <TouchableOpacity onPress={() => setDetailModal(null)}>
+                      <Feather name="x" size={22} color={colors.mutedForeground} />
+                    </TouchableOpacity>
+                  </View>
+
+                  {/* Summary pill */}
+                  <View style={[statStyles.modalSummary, { backgroundColor: colors.muted }]}>
+                    <Text style={[statStyles.modalSummaryText, { color: colors.foreground }]}>
+                      {detailModal?.count} attended · {detailModal ? detailModal.enrolled - detailModal.count : 0} absent · {detailModal ? Math.round((detailModal.count / detailModal.enrolled) * 100) : 0}% rate
+                    </Text>
+                  </View>
+
+                  {/* Attendee list */}
+                  <ScrollView style={statStyles.modalList} showsVerticalScrollIndicator={false}>
+                    {detailModal && detailModal.attendees.length === 0 && (
+                      <Text style={[statStyles.modalEmpty, { color: colors.mutedForeground }]}>
+                        No attendance recorded for this session.
+                      </Text>
+                    )}
+                    {detailModal?.attendees.map((a, i) => (
+                      <View
+                        key={`${a.name}-${i}`}
+                        style={[statStyles.modalRow, { borderBottomColor: colors.border }]}
+                      >
+                        <View style={[statStyles.modalAvatar, { backgroundColor: colors.primary + "20" }]}>
+                          <Text style={[statStyles.modalInitials, { color: colors.primary }]}>
+                            {a.name.split(" ").map((n) => n[0]).join("").slice(0, 2).toUpperCase()}
+                          </Text>
+                        </View>
+                        <View style={{ flex: 1 }}>
+                          <Text style={[statStyles.modalName, { color: colors.foreground }]}>{a.name}</Text>
+                          {a.grade && (
+                            <Text style={[statStyles.modalGrade, { color: colors.mutedForeground }]}>{a.grade}</Text>
+                          )}
+                        </View>
+                        <Feather name="check-circle" size={18} color={colors.success} />
+                      </View>
+                    ))}
+                    <View style={{ height: 32 }} />
+                  </ScrollView>
+                </TouchableOpacity>
+              </TouchableOpacity>
+            </Modal>
           </>
         )}
       </ScrollView>
@@ -657,4 +797,25 @@ const statStyles = StyleSheet.create({
   riskInfo: { flex: 1, gap: 2 },
   riskName: { fontSize: 13, fontFamily: "Inter_600SemiBold" },
   riskMeta: { fontSize: 11, fontFamily: "Inter_400Regular" },
+
+  dateScroll: { marginHorizontal: -4 },
+  dateChips: { flexDirection: "row", gap: 8, paddingHorizontal: 4, paddingBottom: 2 },
+  dateChip: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 20, backgroundColor: "#e5e7eb" },
+  dateChipText: { fontSize: 12, fontFamily: "Inter_600SemiBold" },
+
+  modalBackdrop: { flex: 1, backgroundColor: "rgba(0,0,0,0.45)", justifyContent: "flex-end" },
+  modalSheet: { borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingTop: 10, maxHeight: "80%", minHeight: 320 },
+  modalHandle: { width: 40, height: 4, borderRadius: 2, alignSelf: "center", marginBottom: 12 },
+  modalHeader: { flexDirection: "row", alignItems: "flex-start", paddingHorizontal: 20, paddingBottom: 12 },
+  modalTitle: { fontSize: 18, fontFamily: "Inter_700Bold" },
+  modalSub: { fontSize: 12, fontFamily: "Inter_400Regular", marginTop: 2 },
+  modalSummary: { marginHorizontal: 20, borderRadius: 10, paddingHorizontal: 14, paddingVertical: 9, marginBottom: 12 },
+  modalSummaryText: { fontSize: 13, fontFamily: "Inter_500Medium" },
+  modalList: { paddingHorizontal: 20 },
+  modalEmpty: { textAlign: "center", fontSize: 14, fontFamily: "Inter_400Regular", paddingVertical: 24 },
+  modalRow: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 12, borderBottomWidth: 1 },
+  modalAvatar: { width: 38, height: 38, borderRadius: 19, alignItems: "center", justifyContent: "center", flexShrink: 0 },
+  modalInitials: { fontSize: 13, fontFamily: "Inter_700Bold" },
+  modalName: { fontSize: 14, fontFamily: "Inter_600SemiBold" },
+  modalGrade: { fontSize: 12, fontFamily: "Inter_400Regular", marginTop: 1 },
 });
