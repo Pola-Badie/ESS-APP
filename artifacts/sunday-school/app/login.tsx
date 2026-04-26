@@ -4,6 +4,7 @@ import { router } from "expo-router";
 import React, { useState } from "react";
 import {
   ActivityIndicator,
+  Image,
   KeyboardAvoidingView,
   Platform,
   StyleSheet,
@@ -60,13 +61,11 @@ export default function LoginScreen() {
         ]}
       >
         <View style={styles.topSection}>
-          <View style={[styles.logoCircle, { backgroundColor: colors.primary }]}>
-            <Feather name="star" size={36} color="#c9a84c" />
-          </View>
-          <Text style={[styles.appName, { color: colors.foreground }]}>ESS</Text>
-          <Text style={[styles.appSubtitle, { color: colors.mutedForeground }]}>
-            English Sunday School
-          </Text>
+          <Image
+            source={require("@/assets/images/ess-logo.png")}
+            style={styles.logo}
+            resizeMode="contain"
+          />
           <Text style={[styles.appSubtitle, { color: colors.mutedForeground }]}>
             Church of Archangel Michael — Sheraton, Cairo
           </Text>
@@ -175,19 +174,11 @@ const styles = StyleSheet.create({
   },
   topSection: {
     alignItems: "center",
-    gap: 12,
+    gap: 8,
   },
-  logoCircle: {
-    width: 80,
-    height: 80,
-    borderRadius: 40,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  appName: {
-    fontSize: 26,
-    fontFamily: "Inter_700Bold",
-    letterSpacing: -0.5,
+  logo: {
+    width: 170,
+    height: 170,
   },
   appSubtitle: {
     fontSize: 14,
