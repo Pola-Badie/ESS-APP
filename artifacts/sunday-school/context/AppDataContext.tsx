@@ -119,6 +119,68 @@ const DEFAULT_TASKS: Task[] = [
       submittedAt: "April 29, 2026",
     },
   },
+  {
+    id: "t4",
+    title: "Prepare Arts & Crafts Activity — May",
+    description: "Design a simple craft activity related to the Resurrection theme for Grade 10 students. Prepare materials list and step-by-step instructions.",
+    assignedToId: "4",
+    assignedToName: "Sarah Nabil",
+    assignedById: "3",
+    assignedByName: "Father Bishoy",
+    gradeClass: "Grade 10",
+    dueDate: "May 8, 2026",
+    createdAt: "April 25, 2026",
+    status: "Pending",
+  },
+  {
+    id: "t5",
+    title: "Bible Quiz Questions — Acts of the Apostles",
+    description: "Prepare 20 multiple-choice quiz questions covering Acts chapters 1–10. Include an answer key. Quiz will be used on May 18th.",
+    assignedToId: "4",
+    assignedToName: "Sarah Nabil",
+    assignedById: "3",
+    assignedByName: "Father Bishoy",
+    gradeClass: "Grade 11",
+    dueDate: "May 15, 2026",
+    createdAt: "April 23, 2026",
+    status: "Submitted",
+    submission: {
+      comment: "Here are the 20 questions with answer key. Arranged from easy to hard. Let me know if you'd like any changes.",
+      fileNames: ["quiz_acts_1_10.docx", "answer_key.pdf"],
+      submittedAt: "April 27, 2026",
+    },
+  },
+  {
+    id: "t6",
+    title: "Prepare Parent Communication Letter — May",
+    description: "Draft the monthly letter to parents summarizing upcoming events, the trip registration deadline, and exam reminders.",
+    assignedToId: "5",
+    assignedToName: "Peter Samir",
+    assignedById: "3",
+    assignedByName: "Father Bishoy",
+    gradeClass: "All Grades",
+    dueDate: "May 1, 2026",
+    createdAt: "April 21, 2026",
+    status: "Submitted",
+    submission: {
+      comment: "Draft letter attached. Added a note about the museum trip. Please review before printing.",
+      fileNames: ["parent_letter_may.docx"],
+      submittedAt: "April 26, 2026",
+    },
+  },
+  {
+    id: "t7",
+    title: "Setup Classroom for Exam Week",
+    description: "Arrange the classroom seating plan for exam week and print the seating chart. Ensure enough answer sheets are stocked.",
+    assignedToId: "5",
+    assignedToName: "Peter Samir",
+    assignedById: "3",
+    assignedByName: "Father Bishoy",
+    gradeClass: "Grade 10-12",
+    dueDate: "May 17, 2026",
+    createdAt: "April 26, 2026",
+    status: "Pending",
+  },
 ];
 
 const DEFAULT_ANNOUNCEMENTS: Announcement[] = [
@@ -263,7 +325,12 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       if (annData) setAnnouncements(JSON.parse(annData));
       if (tripData) setTrips(JSON.parse(tripData));
       if (attData) setAttendanceRecords(JSON.parse(attData));
-      if (taskData) setTasks(JSON.parse(taskData));
+      if (taskData) {
+        const stored: Task[] = JSON.parse(taskData);
+        const storedIds = new Set(stored.map((t) => t.id));
+        const newDefaults = DEFAULT_TASKS.filter((t) => !storedIds.has(t.id));
+        setTasks([...stored, ...newDefaults]);
+      }
       if (qrData) {
         const session = JSON.parse(qrData) as QRSession;
         const age = Date.now() - session.generatedAt;

@@ -18,8 +18,10 @@ import { useColors } from "@/hooks/useColors";
 
 const CLASSES = ["Grade 10", "Grade 11", "Grade 12", "Grade 10-12", "All Grades"];
 
-const MOCK_SERVANTS = [
+export const MOCK_SERVANTS = [
   { id: "2", name: "Mark Girgis" },
+  { id: "4", name: "Sarah Nabil" },
+  { id: "5", name: "Peter Samir" },
 ];
 
 export default function AddTaskScreen() {

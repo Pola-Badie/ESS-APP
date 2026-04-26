@@ -1,13 +1,14 @@
 import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import { router } from "expo-router";
-import React from "react";
+import React, { useState } from "react";
 import {
   Platform,
   RefreshControl,
   ScrollView,
   StyleSheet,
   Text,
+  TextInput,
   TouchableOpacity,
   View,
 } from "react-native";
@@ -19,6 +20,12 @@ import { useAppData } from "@/context/AppDataContext";
 import { useAuth } from "@/context/AuthContext";
 import { useColors } from "@/hooks/useColors";
 import type { Task } from "@/context/AppDataContext";
+
+const SERVANTS = [
+  { id: "2", name: "Mark Girgis" },
+  { id: "4", name: "Sarah Nabil" },
+  { id: "5", name: "Peter Samir" },
+];
 
 const STUDENT_QUICK_ACTIONS = [
   { icon: "camera" as const, label: "Attendance", route: "/(tabs)/attendance" as const },
@@ -35,9 +42,15 @@ const SERVANT_QUICK_ACTIONS = [
 ];
 
 const STATUS_CONFIG = {
-  Pending: { bg: "#f59e0b18", text: "#d97706", icon: "clock" as const },
+  Pending:   { bg: "#f59e0b18", text: "#d97706", icon: "clock" as const },
   Submitted: { bg: "#3b82f618", text: "#2563eb", icon: "upload" as const },
-  Reviewed: { bg: "#4caf7a18", text: "#4caf7a", icon: "check-circle" as const },
+  Reviewed:  { bg: "#4caf7a18", text: "#4caf7a", icon: "check-circle" as const },
+};
+
+const ACCENT_COLORS = {
+  Pending:   "#d97706",
+  Submitted: "#2563eb",
+  Reviewed:  "#4caf7a",
 };
 
 function getGreeting() {
@@ -47,80 +60,59 @@ function getGreeting() {
   return "Good Evening";
 }
 
-function TaskRow({
-  task,
-  showAssignee = false,
-  onPress,
-}: {
-  task: Task;
-  showAssignee?: boolean;
-  onPress: () => void;
-}) {
+function initials(name: string) {
+  return name.split(" ").map((n) => n[0]).join("").slice(0, 2).toUpperCase();
+}
+
+function SubmissionCard({ task, onPress }: { task: Task; onPress: () => void }) {
   const colors = useColors();
   const cfg = STATUS_CONFIG[task.status];
-  const isOverdue =
-    task.status === "Pending" &&
-    new Date(task.dueDate) < new Date() &&
-    !isNaN(new Date(task.dueDate).getTime());
+  const accent = ACCENT_COLORS[task.status];
 
   return (
     <TouchableOpacity
-      style={[styles.taskRow, { backgroundColor: colors.card, borderColor: colors.border }]}
+      style={[styles.subCard, { backgroundColor: colors.card, borderColor: colors.border }]}
       onPress={onPress}
-      activeOpacity={0.75}
+      activeOpacity={0.78}
     >
-      <View
-        style={[
-          styles.taskAccent,
-          {
-            backgroundColor:
-              task.status === "Pending"
-                ? isOverdue
-                  ? "#ef4444"
-                  : colors.primary
-                : task.status === "Submitted"
-                ? "#3b82f6"
-                : "#4caf7a",
-          },
-        ]}
-      />
-      <View style={styles.taskRowContent}>
-        <View style={styles.taskRowTop}>
-          <Text style={[styles.taskRowTitle, { color: colors.foreground }]} numberOfLines={1}>
-            {task.title}
-          </Text>
+      <View style={[styles.subAccent, { backgroundColor: accent }]} />
+      <View style={styles.subBody}>
+        <View style={styles.subTop}>
+          <View style={[styles.avatarBubble, { backgroundColor: colors.muted }]}>
+            <Text style={[styles.avatarInitials, { color: colors.primary }]}>
+              {initials(task.assignedToName)}
+            </Text>
+          </View>
+          <View style={styles.subMeta}>
+            <Text style={[styles.subName, { color: colors.foreground }]}>{task.assignedToName}</Text>
+            <View style={styles.subMetaRow}>
+              <Feather name="calendar" size={11} color={colors.mutedForeground} />
+              <Text style={[styles.subMetaText, { color: colors.mutedForeground }]}>Due {task.dueDate}</Text>
+              <Text style={[styles.dot, { color: colors.border }]}>·</Text>
+              <Text style={[styles.subMetaText, { color: colors.mutedForeground }]}>{task.gradeClass}</Text>
+            </View>
+          </View>
           <View style={[styles.statusPill, { backgroundColor: cfg.bg }]}>
             <Feather name={cfg.icon} size={10} color={cfg.text} />
             <Text style={[styles.statusPillText, { color: cfg.text }]}>{task.status}</Text>
           </View>
         </View>
-        <View style={styles.taskRowMeta}>
-          {showAssignee && (
-            <>
-              <Feather name="user" size={11} color={colors.mutedForeground} />
-              <Text style={[styles.taskMetaText, { color: colors.mutedForeground }]}>
-                {task.assignedToName}
-              </Text>
-              <Text style={[styles.metaDot, { color: colors.border }]}>·</Text>
-            </>
-          )}
-          <Feather
-            name="calendar"
-            size={11}
-            color={isOverdue ? "#ef4444" : colors.mutedForeground}
-          />
-          <Text
-            style={[
-              styles.taskMetaText,
-              { color: isOverdue ? "#ef4444" : colors.mutedForeground },
-            ]}
-          >
-            {isOverdue ? "Overdue · " : "Due "}
-            {task.dueDate}
+        <Text style={[styles.subTitle, { color: colors.foreground }]} numberOfLines={2}>
+          {task.title}
+        </Text>
+        {task.submission?.comment ? (
+          <View style={[styles.commentBubble, { backgroundColor: colors.muted }]}>
+            <Feather name="message-square" size={11} color={colors.mutedForeground} />
+            <Text style={[styles.commentText, { color: colors.mutedForeground }]} numberOfLines={2}>
+              {task.submission.comment}
+            </Text>
+          </View>
+        ) : (
+          <Text style={[styles.noSubmission, { color: colors.mutedForeground }]}>
+            No submission yet
           </Text>
-        </View>
+        )}
       </View>
-      <Feather name="chevron-right" size={16} color={colors.mutedForeground} />
     </TouchableOpacity>
   );
 }
@@ -129,42 +121,67 @@ export default function HomeScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const { user } = useAuth();
-  const { announcements, tasks } = useAppData();
+  const { announcements, tasks, addTask } = useAppData();
   const [refreshing, setRefreshing] = React.useState(false);
 
-  const topPad = Platform.OS === "web" ? 67 : insets.top;
-  const isServant = user?.role === "servant";
   const isAdmin = user?.role === "admin";
-  const showTasks = isServant || isAdmin;
+  const isServant = user?.role === "servant";
+  const showTaskSection = isAdmin || isServant;
 
+  const topPad = Platform.OS === "web" ? 67 : insets.top;
   const today = new Date().toLocaleDateString("en-US", {
-    weekday: "long",
-    month: "long",
-    day: "numeric",
+    weekday: "long", month: "long", day: "numeric",
   });
 
-  const myTasks = isAdmin
-    ? tasks.filter((t) => t.status === "Pending" || t.status === "Submitted")
-    : tasks.filter((t) => t.assignedToId === user?.id);
+  const [assignedToId, setAssignedToId] = useState(SERVANTS[0].id);
+  const [topic, setTopic] = useState("");
+  const [dueDate, setDueDate] = useState("");
+  const [assigning, setAssigning] = useState(false);
 
-  const previewTasks = myTasks.slice(0, 3);
+  const canAssign = topic.trim().length > 0 && dueDate.trim().length > 0;
+
+  function handleQuickAssign() {
+    if (!canAssign || !user) return;
+    const servant = SERVANTS.find((s) => s.id === assignedToId)!;
+    setAssigning(true);
+    addTask({
+      title: topic.trim(),
+      description: topic.trim(),
+      gradeClass: "All Grades",
+      dueDate: dueDate.trim(),
+      assignedToId: servant.id,
+      assignedToName: servant.name,
+      assignedById: user.id,
+      assignedByName: user.name,
+    });
+    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    setTopic("");
+    setDueDate("");
+    setAssigning(false);
+  }
 
   function onRefresh() {
     setRefreshing(true);
     setTimeout(() => setRefreshing(false), 1000);
   }
 
+  const allTasks = [...tasks].sort((a, b) => {
+    const order = { Submitted: 0, Pending: 1, Reviewed: 2 };
+    return order[a.status] - order[b.status];
+  });
+
+  const pendingCount = allTasks.filter((t) => t.status === "Pending").length;
+  const submittedCount = allTasks.filter((t) => t.status === "Submitted").length;
+
   return (
     <ScrollView
       style={[styles.container, { backgroundColor: colors.background }]}
       contentContainerStyle={[
         styles.content,
-        {
-          paddingTop: topPad + 16,
-          paddingBottom: Platform.OS === "web" ? 34 + 84 : 100,
-        },
+        { paddingTop: topPad + 16, paddingBottom: Platform.OS === "web" ? 34 + 84 : 100 },
       ]}
       showsVerticalScrollIndicator={false}
+      keyboardShouldPersistTaps="handled"
       refreshControl={
         <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />
       }
@@ -184,18 +201,12 @@ export default function HomeScreen() {
           onPress={() => router.push("/(tabs)/profile")}
         >
           <Text style={styles.avatarText}>
-            {user?.name
-              ?.split(" ")
-              .map((n) => n[0])
-              .join("")
-              .slice(0, 2)
-              .toUpperCase() ?? "U"}
+            {initials(user?.name ?? "U")}
           </Text>
         </TouchableOpacity>
       </View>
 
       <VerseCard />
-
       <MeetingCard />
 
       <View style={styles.sectionHeader}>
@@ -215,27 +226,28 @@ export default function HomeScreen() {
             <View style={[styles.quickActionIcon, { backgroundColor: colors.muted }]}>
               <Feather name={action.icon} size={20} color={colors.primary} />
             </View>
-            <Text style={[styles.quickActionLabel, { color: colors.foreground }]}>
-              {action.label}
-            </Text>
+            <Text style={[styles.quickActionLabel, { color: colors.foreground }]}>{action.label}</Text>
           </TouchableOpacity>
         ))}
       </View>
 
-      {showTasks && (
+      {showTaskSection && (
         <>
           <View style={styles.sectionHeader}>
             <View style={styles.sectionTitleRow}>
-              <Text style={[styles.sectionTitle, { color: colors.foreground }]}>
-                {isAdmin ? "Tasks" : "My Tasks"}
-              </Text>
-              {myTasks.filter((t) => t.status === "Pending").length > 0 && (
-                <View style={[styles.pendingBadge, { backgroundColor: colors.primary }]}>
-                  <Text style={styles.pendingBadgeText}>
-                    {myTasks.filter((t) => t.status === "Pending").length} pending
-                  </Text>
-                </View>
-              )}
+              <Text style={[styles.sectionTitle, { color: colors.foreground }]}>Tasks</Text>
+              <View style={styles.countBadges}>
+                {submittedCount > 0 && (
+                  <View style={[styles.countPill, { backgroundColor: "#3b82f618" }]}>
+                    <Text style={[styles.countPillText, { color: "#2563eb" }]}>{submittedCount} submitted</Text>
+                  </View>
+                )}
+                {pendingCount > 0 && (
+                  <View style={[styles.countPill, { backgroundColor: colors.primary + "18" }]}>
+                    <Text style={[styles.countPillText, { color: colors.primary }]}>{pendingCount} pending</Text>
+                  </View>
+                )}
+              </View>
             </View>
             <TouchableOpacity onPress={() => router.push("/(tabs)/preparations")}>
               <Text style={[styles.seeAll, { color: colors.primary }]}>See all</Text>
@@ -243,50 +255,112 @@ export default function HomeScreen() {
           </View>
 
           {isAdmin && (
-            <TouchableOpacity
-              style={[styles.assignBtn, { backgroundColor: colors.primary }]}
-              onPress={() => {
-                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                router.push("/add-preparation");
-              }}
-              activeOpacity={0.85}
-            >
-              <Feather name="plus-circle" size={18} color="#ffffff" />
-              <Text style={styles.assignBtnText}>Assign New Task</Text>
-            </TouchableOpacity>
+            <View style={[styles.assignCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
+              <View style={styles.assignCardHeader}>
+                <Feather name="plus-circle" size={16} color={colors.primary} />
+                <Text style={[styles.assignCardTitle, { color: colors.foreground }]}>Assign Task</Text>
+              </View>
+
+              <Text style={[styles.fieldLabel, { color: colors.mutedForeground }]}>Assign To</Text>
+              <View style={styles.servantRow}>
+                {SERVANTS.map((s) => {
+                  const selected = assignedToId === s.id;
+                  return (
+                    <TouchableOpacity
+                      key={s.id}
+                      style={[
+                        styles.servantChip,
+                        {
+                          backgroundColor: selected ? colors.primary : colors.muted,
+                          borderColor: selected ? colors.primary : colors.border,
+                        },
+                      ]}
+                      onPress={() => {
+                        Haptics.selectionAsync();
+                        setAssignedToId(s.id);
+                      }}
+                      activeOpacity={0.8}
+                    >
+                      <View style={[styles.chipAvatar, { backgroundColor: selected ? "rgba(255,255,255,0.25)" : colors.secondary + "30" }]}>
+                        <Text style={[styles.chipAvatarText, { color: selected ? "#ffffff" : colors.primary }]}>
+                          {initials(s.name)}
+                        </Text>
+                      </View>
+                      <Text style={[styles.chipName, { color: selected ? "#ffffff" : colors.foreground }]}>
+                        {s.name}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+
+              <Text style={[styles.fieldLabel, { color: colors.mutedForeground }]}>Topic / Title</Text>
+              <TextInput
+                style={[styles.assignInput, { backgroundColor: colors.muted, borderColor: colors.border, color: colors.foreground }]}
+                value={topic}
+                onChangeText={setTopic}
+                placeholder="e.g. Prepare Sunday Lesson — The Beatitudes"
+                placeholderTextColor={colors.mutedForeground}
+                maxLength={100}
+                returnKeyType="next"
+              />
+
+              <Text style={[styles.fieldLabel, { color: colors.mutedForeground }]}>Due Date</Text>
+              <TextInput
+                style={[styles.assignInput, { backgroundColor: colors.muted, borderColor: colors.border, color: colors.foreground }]}
+                value={dueDate}
+                onChangeText={setDueDate}
+                placeholder="e.g. May 10, 2026"
+                placeholderTextColor={colors.mutedForeground}
+                maxLength={30}
+                returnKeyType="done"
+                onSubmitEditing={handleQuickAssign}
+              />
+
+              <TouchableOpacity
+                style={[
+                  styles.assignBtn,
+                  { backgroundColor: canAssign ? colors.primary : colors.muted },
+                ]}
+                onPress={handleQuickAssign}
+                disabled={!canAssign || assigning}
+                activeOpacity={0.85}
+              >
+                <Feather name="send" size={16} color={canAssign ? "#ffffff" : colors.mutedForeground} />
+                <Text style={[styles.assignBtnText, { color: canAssign ? "#ffffff" : colors.mutedForeground }]}>
+                  Assign Task
+                </Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity onPress={() => router.push("/add-preparation")} style={styles.fullFormLink}>
+                <Text style={[styles.fullFormLinkText, { color: colors.primary }]}>
+                  Need more options? Use the full form →
+                </Text>
+              </TouchableOpacity>
+            </View>
           )}
 
-          {previewTasks.length === 0 ? (
-            <View style={[styles.emptyTasks, { backgroundColor: colors.card, borderColor: colors.border }]}>
+          <Text style={[styles.allSubmissionsLabel, { color: colors.mutedForeground }]}>
+            All Submissions
+          </Text>
+
+          {allTasks.length === 0 ? (
+            <View style={[styles.emptyBox, { backgroundColor: colors.card, borderColor: colors.border }]}>
               <Feather name="clipboard" size={28} color={colors.mutedForeground} />
-              <Text style={[styles.emptyTasksText, { color: colors.mutedForeground }]}>
-                {isAdmin ? "No pending or submitted tasks." : "No tasks assigned to you yet."}
-              </Text>
+              <Text style={[styles.emptyText, { color: colors.mutedForeground }]}>No tasks yet.</Text>
             </View>
           ) : (
-            <View style={styles.taskList}>
-              {previewTasks.map((task) => (
-                <TaskRow
+            <View style={styles.subList}>
+              {allTasks.map((task) => (
+                <SubmissionCard
                   key={task.id}
                   task={task}
-                  showAssignee={isAdmin}
                   onPress={() => {
                     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
                     router.push({ pathname: "/task-detail", params: { id: task.id } });
                   }}
                 />
               ))}
-              {myTasks.length > 3 && (
-                <TouchableOpacity
-                  style={[styles.moreTasksBtn, { borderColor: colors.border }]}
-                  onPress={() => router.push("/(tabs)/preparations")}
-                >
-                  <Text style={[styles.moreTasksText, { color: colors.primary }]}>
-                    +{myTasks.length - 3} more tasks
-                  </Text>
-                  <Feather name="arrow-right" size={14} color={colors.primary} />
-                </TouchableOpacity>
-              )}
             </View>
           )}
         </>
@@ -312,116 +386,119 @@ export default function HomeScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1 },
   content: { paddingHorizontal: 20, gap: 14 },
-  headerRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "flex-start",
-    marginBottom: 4,
-  },
+  headerRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 4 },
   dateText: { fontSize: 13, fontFamily: "Inter_400Regular", marginBottom: 2 },
   greeting: { fontSize: 24, fontFamily: "Inter_700Bold", letterSpacing: -0.5 },
   subtitle: { fontSize: 13, fontFamily: "Inter_400Regular", marginTop: 2 },
-  avatarCircle: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    alignItems: "center",
-    justifyContent: "center",
-  },
+  avatarCircle: { width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center" },
   avatarText: { color: "#ffffff", fontSize: 16, fontFamily: "Inter_600SemiBold" },
-  sectionHeader: {
+  sectionHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: 4 },
+  sectionTitleRow: { flexDirection: "row", alignItems: "center", gap: 8, flexWrap: "wrap", flex: 1 },
+  sectionTitle: { fontSize: 17, fontFamily: "Inter_600SemiBold" },
+  countBadges: { flexDirection: "row", gap: 6 },
+  countPill: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 10 },
+  countPillText: { fontSize: 11, fontFamily: "Inter_600SemiBold" },
+  seeAll: { fontSize: 13, fontFamily: "Inter_500Medium" },
+  quickActionsRow: { flexDirection: "row", gap: 10 },
+  quickAction: { flex: 1, alignItems: "center", gap: 8, paddingVertical: 14, borderRadius: 14, borderWidth: 1 },
+  quickActionIcon: { width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center" },
+  quickActionLabel: { fontSize: 11, fontFamily: "Inter_500Medium", textAlign: "center" },
+
+  assignCard: {
+    borderRadius: 16,
+    borderWidth: 1,
+    padding: 16,
+    gap: 10,
+  },
+  assignCardHeader: { flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 2 },
+  assignCardTitle: { fontSize: 15, fontFamily: "Inter_600SemiBold" },
+  fieldLabel: { fontSize: 11, fontFamily: "Inter_600SemiBold", textTransform: "uppercase", letterSpacing: 0.5, marginTop: 2 },
+  servantRow: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  servantChip: {
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "space-between",
-    marginTop: 4,
-  },
-  sectionTitleRow: { flexDirection: "row", alignItems: "center", gap: 8 },
-  sectionTitle: { fontSize: 17, fontFamily: "Inter_600SemiBold" },
-  seeAll: { fontSize: 13, fontFamily: "Inter_500Medium" },
-  pendingBadge: {
-    paddingHorizontal: 9,
-    paddingVertical: 3,
-    borderRadius: 10,
-  },
-  pendingBadgeText: { fontSize: 11, fontFamily: "Inter_600SemiBold", color: "#ffffff" },
-  quickActionsRow: { flexDirection: "row", gap: 10 },
-  quickAction: {
-    flex: 1,
-    alignItems: "center",
     gap: 8,
-    paddingVertical: 14,
-    borderRadius: 14,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 12,
     borderWidth: 1,
   },
-  quickActionIcon: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    alignItems: "center",
-    justifyContent: "center",
+  chipAvatar: { width: 26, height: 26, borderRadius: 13, alignItems: "center", justifyContent: "center" },
+  chipAvatarText: { fontSize: 10, fontFamily: "Inter_700Bold" },
+  chipName: { fontSize: 13, fontFamily: "Inter_500Medium" },
+  assignInput: {
+    borderRadius: 10,
+    borderWidth: 1,
+    paddingHorizontal: 13,
+    paddingVertical: 11,
+    fontSize: 14,
+    fontFamily: "Inter_400Regular",
   },
-  quickActionLabel: { fontSize: 11, fontFamily: "Inter_500Medium", textAlign: "center" },
   assignBtn: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    gap: 9,
+    gap: 8,
     paddingVertical: 13,
-    borderRadius: 14,
+    borderRadius: 12,
+    marginTop: 2,
   },
-  assignBtnText: { fontSize: 15, fontFamily: "Inter_600SemiBold", color: "#ffffff" },
-  taskList: { gap: 10 },
-  taskRow: {
+  assignBtnText: { fontSize: 15, fontFamily: "Inter_600SemiBold" },
+  fullFormLink: { alignItems: "center", paddingTop: 2 },
+  fullFormLinkText: { fontSize: 12, fontFamily: "Inter_400Regular" },
+
+  allSubmissionsLabel: {
+    fontSize: 12,
+    fontFamily: "Inter_600SemiBold",
+    textTransform: "uppercase",
+    letterSpacing: 0.6,
+    marginTop: 4,
+  },
+
+  subList: { gap: 10 },
+  subCard: {
     flexDirection: "row",
-    alignItems: "center",
     borderRadius: 14,
     borderWidth: 1,
     overflow: "hidden",
   },
-  taskAccent: { width: 4, alignSelf: "stretch" },
-  taskRowContent: { flex: 1, paddingVertical: 12, paddingHorizontal: 12, gap: 5 },
-  taskRowTop: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: 8,
-  },
-  taskRowTitle: {
-    fontSize: 14,
-    fontFamily: "Inter_600SemiBold",
-    flex: 1,
-    lineHeight: 19,
-  },
+  subAccent: { width: 4, alignSelf: "stretch" },
+  subBody: { flex: 1, paddingVertical: 12, paddingHorizontal: 12, gap: 7 },
+  subTop: { flexDirection: "row", alignItems: "center", gap: 10 },
+  avatarBubble: { width: 36, height: 36, borderRadius: 18, alignItems: "center", justifyContent: "center" },
+  avatarInitials: { fontSize: 12, fontFamily: "Inter_700Bold" },
+  subMeta: { flex: 1 },
+  subName: { fontSize: 13, fontFamily: "Inter_600SemiBold", marginBottom: 2 },
+  subMetaRow: { flexDirection: "row", alignItems: "center", gap: 4 },
+  subMetaText: { fontSize: 11, fontFamily: "Inter_400Regular" },
+  dot: { fontSize: 12 },
   statusPill: {
     flexDirection: "row",
     alignItems: "center",
     gap: 4,
-    paddingHorizontal: 8,
+    paddingHorizontal: 7,
     paddingVertical: 3,
-    borderRadius: 12,
+    borderRadius: 10,
   },
-  statusPillText: { fontSize: 10, fontFamily: "Inter_600SemiBold", textTransform: "uppercase", letterSpacing: 0.3 },
-  taskRowMeta: { flexDirection: "row", alignItems: "center", gap: 5 },
-  taskMetaText: { fontSize: 12, fontFamily: "Inter_400Regular" },
-  metaDot: { fontSize: 13 },
-  moreTasksBtn: {
+  statusPillText: { fontSize: 9, fontFamily: "Inter_700Bold", textTransform: "uppercase", letterSpacing: 0.3 },
+  subTitle: { fontSize: 13, fontFamily: "Inter_500Medium", lineHeight: 18 },
+  commentBubble: {
     flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
+    alignItems: "flex-start",
     gap: 6,
-    paddingVertical: 11,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderStyle: "dashed",
+    padding: 8,
+    borderRadius: 8,
   },
-  moreTasksText: { fontSize: 13, fontFamily: "Inter_500Medium" },
-  emptyTasks: {
+  commentText: { flex: 1, fontSize: 12, fontFamily: "Inter_400Regular", lineHeight: 16 },
+  noSubmission: { fontSize: 12, fontFamily: "Inter_400Regular", fontStyle: "italic" },
+
+  emptyBox: {
     alignItems: "center",
     justifyContent: "center",
     gap: 8,
-    paddingVertical: 24,
+    paddingVertical: 28,
     borderRadius: 14,
     borderWidth: 1,
   },
-  emptyTasksText: { fontSize: 13, fontFamily: "Inter_400Regular" },
+  emptyText: { fontSize: 13, fontFamily: "Inter_400Regular" },
 });
