@@ -7,6 +7,7 @@ import {
   Image,
   KeyboardAvoidingView,
   Platform,
+  ScrollView,
   StyleSheet,
   Text,
   TextInput,
@@ -54,29 +55,31 @@ export default function LoginScreen() {
       behavior={Platform.OS === "ios" ? "padding" : "height"}
       style={[styles.container, { backgroundColor: colors.background }]}
     >
-      <View
-        style={[
-          styles.inner,
-          { paddingTop: topPad + 40, paddingBottom: botPad + 24 },
+      <ScrollView
+        contentContainerStyle={[
+          styles.scroll,
+          { paddingTop: topPad + 32, paddingBottom: botPad + 32 },
         ]}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
       >
-        <View style={styles.topSection}>
+        <View style={styles.logoSection}>
           <Image
             source={require("@/assets/images/ess-logo.png")}
             style={styles.logo}
             resizeMode="contain"
           />
-          <Text style={[styles.appSubtitle, { color: colors.mutedForeground }]}>
-            Church of Archangel Michael — Sheraton, Cairo
+          <Text style={[styles.churchName, { color: colors.mutedForeground }]}>
+            Church of Archangel Michael
+          </Text>
+          <Text style={[styles.churchLocation, { color: colors.mutedForeground }]}>
+            Sheraton, Cairo
           </Text>
         </View>
 
-        <View style={styles.formSection}>
-          <Text style={[styles.formTitle, { color: colors.foreground }]}>Hello again</Text>
-          <Text style={[styles.formSubtitle, { color: colors.mutedForeground }]}>
-            For registered students only
-          </Text>
+        <View style={[styles.divider, { backgroundColor: colors.border }]} />
 
+        <View style={styles.formSection}>
           {error !== "" && (
             <View style={[styles.errorBox, { backgroundColor: "#ef444415", borderColor: "#ef4444" }]}>
               <Feather name="alert-circle" size={14} color="#ef4444" />
@@ -84,51 +87,49 @@ export default function LoginScreen() {
             </View>
           )}
 
-          <View style={styles.inputsContainer}>
-            <View
-              style={[
-                styles.inputWrapper,
-                { backgroundColor: colors.card, borderColor: colors.border },
-              ]}
-            >
-              <Feather name="mail" size={18} color={colors.mutedForeground} />
-              <TextInput
-                style={[styles.input, { color: colors.foreground }]}
-                placeholder="Email"
-                placeholderTextColor={colors.mutedForeground}
-                value={email}
-                onChangeText={setEmail}
-                keyboardType="email-address"
-                autoCapitalize="none"
-                autoCorrect={false}
-                testID="email-input"
-              />
-            </View>
+          <View
+            style={[
+              styles.inputWrapper,
+              { backgroundColor: colors.card, borderColor: colors.border },
+            ]}
+          >
+            <Feather name="mail" size={18} color={colors.mutedForeground} />
+            <TextInput
+              style={[styles.input, { color: colors.foreground }]}
+              placeholder="Email address"
+              placeholderTextColor={colors.mutedForeground}
+              value={email}
+              onChangeText={setEmail}
+              keyboardType="email-address"
+              autoCapitalize="none"
+              autoCorrect={false}
+              testID="email-input"
+            />
+          </View>
 
-            <View
-              style={[
-                styles.inputWrapper,
-                { backgroundColor: colors.card, borderColor: colors.border },
-              ]}
-            >
-              <Feather name="lock" size={18} color={colors.mutedForeground} />
-              <TextInput
-                style={[styles.input, { color: colors.foreground }]}
-                placeholder="Password"
-                placeholderTextColor={colors.mutedForeground}
-                value={password}
-                onChangeText={setPassword}
-                secureTextEntry={!showPassword}
-                testID="password-input"
+          <View
+            style={[
+              styles.inputWrapper,
+              { backgroundColor: colors.card, borderColor: colors.border },
+            ]}
+          >
+            <Feather name="lock" size={18} color={colors.mutedForeground} />
+            <TextInput
+              style={[styles.input, { color: colors.foreground }]}
+              placeholder="Password"
+              placeholderTextColor={colors.mutedForeground}
+              value={password}
+              onChangeText={setPassword}
+              secureTextEntry={!showPassword}
+              testID="password-input"
+            />
+            <TouchableOpacity onPress={() => setShowPassword(!showPassword)}>
+              <Feather
+                name={showPassword ? "eye-off" : "eye"}
+                size={18}
+                color={colors.mutedForeground}
               />
-              <TouchableOpacity onPress={() => setShowPassword(!showPassword)}>
-                <Feather
-                  name={showPassword ? "eye-off" : "eye"}
-                  size={18}
-                  color={colors.mutedForeground}
-                />
-              </TouchableOpacity>
-            </View>
+            </TouchableOpacity>
           </View>
 
           <TouchableOpacity
@@ -147,46 +148,46 @@ export default function LoginScreen() {
               <Text style={styles.loginButtonText}>Sign In</Text>
             )}
           </TouchableOpacity>
-
         </View>
-      </View>
+      </ScrollView>
     </KeyboardAvoidingView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-  },
-  inner: {
-    flex: 1,
+  container: { flex: 1 },
+  scroll: {
+    flexGrow: 1,
     paddingHorizontal: 28,
-    justifyContent: "space-between",
+    justifyContent: "center",
   },
-  topSection: {
+  logoSection: {
     alignItems: "center",
-    gap: 8,
+    gap: 4,
+    marginBottom: 28,
   },
   logo: {
-    width: 170,
-    height: 170,
+    width: 190,
+    height: 190,
+    marginBottom: 8,
   },
-  appSubtitle: {
-    fontSize: 14,
+  churchName: {
+    fontSize: 15,
+    fontFamily: "Inter_500Medium",
+    textAlign: "center",
+  },
+  churchLocation: {
+    fontSize: 13,
     fontFamily: "Inter_400Regular",
     textAlign: "center",
   },
+  divider: {
+    height: 1,
+    marginBottom: 28,
+    opacity: 0.6,
+  },
   formSection: {
-    gap: 16,
-  },
-  formTitle: {
-    fontSize: 28,
-    fontFamily: "Inter_700Bold",
-  },
-  formSubtitle: {
-    fontSize: 14,
-    fontFamily: "Inter_400Regular",
-    marginTop: -8,
+    gap: 14,
   },
   errorBox: {
     flexDirection: "row",
@@ -202,16 +203,13 @@ const styles = StyleSheet.create({
     fontFamily: "Inter_400Regular",
     flex: 1,
   },
-  inputsContainer: {
-    gap: 12,
-  },
   inputWrapper: {
     flexDirection: "row",
     alignItems: "center",
     gap: 12,
     paddingHorizontal: 16,
-    paddingVertical: 14,
-    borderRadius: 12,
+    paddingVertical: 15,
+    borderRadius: 14,
     borderWidth: 1,
   },
   input: {
@@ -220,43 +218,21 @@ const styles = StyleSheet.create({
     fontFamily: "Inter_400Regular",
   },
   loginButton: {
-    paddingVertical: 16,
-    borderRadius: 12,
+    paddingVertical: 17,
+    borderRadius: 14,
     alignItems: "center",
     justifyContent: "center",
+    marginTop: 4,
+    shadowColor: "#7a4a2a",
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.25,
+    shadowRadius: 6,
+    elevation: 4,
   },
   loginButtonText: {
     color: "#ffffff",
     fontSize: 16,
     fontFamily: "Inter_600SemiBold",
-  },
-  demoHints: {
-    gap: 8,
-    marginTop: 4,
-  },
-  demoTitle: {
-    fontSize: 12,
-    fontFamily: "Inter_600SemiBold",
-    textAlign: "center",
-  },
-  demoChips: {
-    gap: 8,
-  },
-  demoChip: {
-    borderRadius: 12,
-    borderWidth: 1,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-  },
-  demoChipRole: {
-    fontSize: 13,
-    fontFamily: "Inter_600SemiBold",
-  },
-  demoChipEmail: {
-    fontSize: 12,
-    fontFamily: "Inter_400Regular",
+    letterSpacing: 0.3,
   },
 });
