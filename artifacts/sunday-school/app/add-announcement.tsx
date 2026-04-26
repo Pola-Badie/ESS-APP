@@ -1,8 +1,10 @@
 import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
+import * as ImagePicker from "expo-image-picker";
 import { router } from "expo-router";
 import React, { useState } from "react";
 import {
+  Image,
   Platform,
   ScrollView,
   StyleSheet,
@@ -27,8 +29,23 @@ export default function AddAnnouncementScreen() {
   const [title, setTitle] = useState("");
   const [content, setContent] = useState("");
   const [category, setCategory] = useState<Announcement["category"]>("Event");
+  const [imageUri, setImageUri] = useState<string | null>(null);
 
   const topPad = Platform.OS === "web" ? 67 : insets.top;
+
+  async function handlePickImage() {
+    const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (status !== "granted") return;
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ["images"],
+      allowsEditing: true,
+      aspect: [16, 9],
+      quality: 0.8,
+    });
+    if (!result.canceled && result.assets[0]) {
+      setImageUri(result.assets[0].uri);
+    }
+  }
 
   function handleSave() {
     if (!title.trim() || !content.trim()) return;
@@ -44,10 +61,13 @@ export default function AddAnnouncementScreen() {
       date: today,
       category,
       postedBy: user?.name ?? "Sunday School Servants",
+      ...(imageUri ? { imageUrl: imageUri } : {}),
     });
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     router.back();
   }
+
+  const canPost = !!title.trim() && !!content.trim();
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
@@ -57,20 +77,16 @@ export default function AddAnnouncementScreen() {
         </TouchableOpacity>
         <Text style={[styles.navTitle, { color: colors.foreground }]}>New Announcement</Text>
         <TouchableOpacity
-          style={[
-            styles.saveBtn,
-            { backgroundColor: title && content ? colors.primary : colors.muted },
-          ]}
+          style={[styles.saveBtn, { backgroundColor: canPost ? colors.primary : colors.muted }]}
           onPress={handleSave}
-          disabled={!title.trim() || !content.trim()}
+          disabled={!canPost}
         >
-          <Text
-            style={[styles.saveBtnText, { color: title && content ? "#ffffff" : colors.mutedForeground }]}
-          >
+          <Text style={[styles.saveBtnText, { color: canPost ? "#ffffff" : colors.mutedForeground }]}>
             Post
           </Text>
         </TouchableOpacity>
       </View>
+
       <ScrollView
         contentContainerStyle={[styles.content, { paddingBottom: Platform.OS === "web" ? 34 : insets.bottom + 20 }]}
         showsVerticalScrollIndicator={false}
@@ -101,13 +117,11 @@ export default function AddAnnouncementScreen() {
             ))}
           </View>
         </View>
+
         <View style={styles.fieldGroup}>
           <Text style={[styles.label, { color: colors.mutedForeground }]}>Title</Text>
           <TextInput
-            style={[
-              styles.titleInput,
-              { backgroundColor: colors.card, borderColor: colors.border, color: colors.foreground },
-            ]}
+            style={[styles.titleInput, { backgroundColor: colors.card, borderColor: colors.border, color: colors.foreground }]}
             placeholder="Announcement title..."
             placeholderTextColor={colors.mutedForeground}
             value={title}
@@ -115,13 +129,11 @@ export default function AddAnnouncementScreen() {
             maxLength={100}
           />
         </View>
+
         <View style={styles.fieldGroup}>
           <Text style={[styles.label, { color: colors.mutedForeground }]}>Message</Text>
           <TextInput
-            style={[
-              styles.contentInput,
-              { backgroundColor: colors.card, borderColor: colors.border, color: colors.foreground },
-            ]}
+            style={[styles.contentInput, { backgroundColor: colors.card, borderColor: colors.border, color: colors.foreground }]}
             placeholder="Write your announcement here..."
             placeholderTextColor={colors.mutedForeground}
             value={content}
@@ -130,6 +142,32 @@ export default function AddAnnouncementScreen() {
             numberOfLines={8}
             textAlignVertical="top"
           />
+        </View>
+
+        <View style={styles.fieldGroup}>
+          <Text style={[styles.label, { color: colors.mutedForeground }]}>Photo (optional)</Text>
+          {imageUri ? (
+            <View style={styles.imagePreviewWrap}>
+              <Image source={{ uri: imageUri }} style={styles.imagePreview} resizeMode="cover" />
+              <TouchableOpacity
+                style={styles.removeImageBtn}
+                onPress={() => setImageUri(null)}
+              >
+                <Feather name="x" size={16} color="#ffffff" />
+              </TouchableOpacity>
+            </View>
+          ) : (
+            <TouchableOpacity
+              style={[styles.pickImageBtn, { backgroundColor: colors.muted, borderColor: colors.border }]}
+              onPress={handlePickImage}
+              activeOpacity={0.7}
+            >
+              <Feather name="image" size={22} color={colors.mutedForeground} />
+              <Text style={[styles.pickImageText, { color: colors.mutedForeground }]}>
+                Add a cover photo
+              </Text>
+            </TouchableOpacity>
+          )}
         </View>
       </ScrollView>
     </View>
@@ -156,4 +194,27 @@ const styles = StyleSheet.create({
   catText: { fontSize: 14, fontFamily: "Inter_500Medium" },
   titleInput: { borderRadius: 12, borderWidth: 1, padding: 14, fontSize: 16, fontFamily: "Inter_400Regular" },
   contentInput: { borderRadius: 12, borderWidth: 1, padding: 14, fontSize: 15, fontFamily: "Inter_400Regular", minHeight: 160 },
+  pickImageBtn: {
+    borderRadius: 14,
+    borderWidth: 1.5,
+    borderStyle: "dashed",
+    paddingVertical: 28,
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 10,
+  },
+  pickImageText: { fontSize: 14, fontFamily: "Inter_500Medium" },
+  imagePreviewWrap: { borderRadius: 14, overflow: "hidden", position: "relative" },
+  imagePreview: { width: "100%", height: 200, borderRadius: 14 },
+  removeImageBtn: {
+    position: "absolute",
+    top: 10,
+    right: 10,
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    backgroundColor: "rgba(0,0,0,0.55)",
+    alignItems: "center",
+    justifyContent: "center",
+  },
 });

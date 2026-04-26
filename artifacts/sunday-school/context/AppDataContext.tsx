@@ -65,6 +65,7 @@ export interface Task {
 }
 
 const ANNOUNCEMENTS_KEY = "@ess_announcements";
+const ANN_DEFAULTS_KEY = "@ess_ann_defaults_v2";
 const TRIPS_KEY = "@ess_trips";
 const ATTENDANCE_KEY = "@ess_attendance";
 const QR_SESSION_KEY = "@ess_qr_session";
@@ -204,6 +205,7 @@ const DEFAULT_ANNOUNCEMENTS: Announcement[] = [
     date: "April 22, 2026",
     category: "Event",
     postedBy: "ESS Servants",
+    imageUrl: "https://picsum.photos/seed/grandegyptianmuseum/800/450",
   },
   {
     id: "3",
@@ -398,7 +400,19 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
         AsyncStorage.getItem(QR_SESSION_KEY),
         AsyncStorage.getItem(TASKS_KEY),
       ]);
-      if (annData) setAnnouncements(JSON.parse(annData));
+      const annDefaultsSeeded = await AsyncStorage.getItem(ANN_DEFAULTS_KEY);
+      if (!annDefaultsSeeded) {
+        const defaultIds = new Set(DEFAULT_ANNOUNCEMENTS.map((a) => a.id));
+        const userCreated = annData
+          ? (JSON.parse(annData) as Announcement[]).filter((a) => !defaultIds.has(a.id))
+          : [];
+        const freshAnn = [...DEFAULT_ANNOUNCEMENTS, ...userCreated];
+        setAnnouncements(freshAnn);
+        AsyncStorage.setItem(ANNOUNCEMENTS_KEY, JSON.stringify(freshAnn));
+        AsyncStorage.setItem(ANN_DEFAULTS_KEY, "1");
+      } else if (annData) {
+        setAnnouncements(JSON.parse(annData));
+      }
       if (tripData) setTrips(JSON.parse(tripData));
       const defaultsSeeded = await AsyncStorage.getItem(ATTENDANCE_DEFAULTS_KEY);
       if (!defaultsSeeded) {

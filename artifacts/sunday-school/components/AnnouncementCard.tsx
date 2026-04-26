@@ -1,5 +1,5 @@
 import React from "react";
-import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { Image, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import type { Announcement } from "@/context/AppDataContext";
 import { useColors } from "@/hooks/useColors";
 
@@ -17,6 +17,7 @@ interface Props {
 export function AnnouncementCard({ announcement, onPress }: Props) {
   const colors = useColors();
   const catColor = CATEGORY_COLORS[announcement.category];
+  const hasImage = !!announcement.imageUrl;
 
   return (
     <TouchableOpacity
@@ -24,21 +25,30 @@ export function AnnouncementCard({ announcement, onPress }: Props) {
       onPress={onPress}
       activeOpacity={0.85}
     >
-      <View style={styles.header}>
-        <View style={[styles.badge, { backgroundColor: catColor + "20" }]}>
-          <Text style={[styles.badgeText, { color: catColor }]}>{announcement.category}</Text>
+      {hasImage && (
+        <Image
+          source={{ uri: announcement.imageUrl }}
+          style={styles.coverImage}
+          resizeMode="cover"
+        />
+      )}
+      <View style={[styles.body, hasImage && styles.bodyWithImage]}>
+        <View style={styles.header}>
+          <View style={[styles.badge, { backgroundColor: catColor + "20" }]}>
+            <Text style={[styles.badgeText, { color: catColor }]}>{announcement.category}</Text>
+          </View>
+          <Text style={[styles.date, { color: colors.mutedForeground }]}>{announcement.date}</Text>
         </View>
-        <Text style={[styles.date, { color: colors.mutedForeground }]}>{announcement.date}</Text>
+        <Text style={[styles.title, { color: colors.foreground }]} numberOfLines={2}>
+          {announcement.title}
+        </Text>
+        <Text style={[styles.preview, { color: colors.mutedForeground }]} numberOfLines={hasImage ? 1 : 2}>
+          {announcement.preview}
+        </Text>
+        <Text style={[styles.postedBy, { color: colors.mutedForeground }]}>
+          — {announcement.postedBy}
+        </Text>
       </View>
-      <Text style={[styles.title, { color: colors.foreground }]} numberOfLines={2}>
-        {announcement.title}
-      </Text>
-      <Text style={[styles.preview, { color: colors.mutedForeground }]} numberOfLines={2}>
-        {announcement.preview}
-      </Text>
-      <Text style={[styles.postedBy, { color: colors.mutedForeground }]}>
-        — {announcement.postedBy}
-      </Text>
     </TouchableOpacity>
   );
 }
@@ -46,9 +56,19 @@ export function AnnouncementCard({ announcement, onPress }: Props) {
 const styles = StyleSheet.create({
   card: {
     borderRadius: 16,
+    borderWidth: 1,
+    overflow: "hidden",
+  },
+  coverImage: {
+    width: "100%",
+    height: 180,
+  },
+  body: {
     padding: 16,
     gap: 8,
-    borderWidth: 1,
+  },
+  bodyWithImage: {
+    paddingTop: 12,
   },
   header: {
     flexDirection: "row",
