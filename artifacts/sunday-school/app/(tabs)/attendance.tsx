@@ -27,7 +27,7 @@ const GRADES = ["Grade 10", "Grade 11", "Grade 12"] as const;
 type Grade = typeof GRADES[number];
 
 type Attendee = { userId: string; name: string };
-type GradeStat = { count: number; enrolled: number; pct: number; attendees: Attendee[] };
+type GradeStat = { count: number; enrolled: number; pct: number; attendees: Attendee[]; absentees: Attendee[] };
 
 function getAvailableDates(records: AttendanceRecord[]): { label: string; full: string; ts: number }[] {
   const map = new Map<string, number>();
@@ -44,28 +44,44 @@ function getAvailableDates(records: AttendanceRecord[]): { label: string; full: 
 }
 
 function computeStats(records: AttendanceRecord[], date: string): {
-  overall: { count: number; enrolled: number; pct: number; attendees: (Attendee & { grade: string })[] };
+  overall: {
+    count: number; enrolled: number; pct: number;
+    attendees: (Attendee & { grade: string })[];
+    absentees: (Attendee & { grade: string })[];
+  };
   byGrade: Partial<Record<Grade, GradeStat>>;
 } {
   const byGrade: Partial<Record<Grade, GradeStat>> = {};
   let overallCount = 0;
   let overallEnrolled = 0;
   const allAttendees: (Attendee & { grade: string })[] = [];
+  const allAbsentees: (Attendee & { grade: string })[] = [];
 
   for (const grade of GRADES) {
-    const recs = records.filter((r) => r.className === grade && r.date === date);
-    const attendees: Attendee[] = recs.map((r) => ({ userId: r.userId, name: r.userName }));
+    const gradeAllRecs = records.filter((r) => r.className === grade);
+    const roster = new Map<string, string>();
+    for (const r of gradeAllRecs) {
+      if (!roster.has(r.userId)) roster.set(r.userId, r.userName);
+    }
+    const dateRecs = gradeAllRecs.filter((r) => r.date === date);
+    const attendees: Attendee[] = dateRecs.map((r) => ({ userId: r.userId, name: r.userName }));
+    const attendedIds = new Set(attendees.map((a) => a.userId));
+    const absentees: Attendee[] = [];
+    for (const [userId, name] of roster.entries()) {
+      if (!attendedIds.has(userId)) absentees.push({ userId, name });
+    }
     const count = attendees.length;
-    const enrolled = GRADE_ENROLLMENT[grade] ?? count;
+    const enrolled = GRADE_ENROLLMENT[grade] ?? roster.size;
     const pct = enrolled > 0 ? Math.round((count / enrolled) * 100) : 0;
-    byGrade[grade] = { count, enrolled, pct, attendees };
+    byGrade[grade] = { count, enrolled, pct, attendees, absentees };
     overallCount += count;
     overallEnrolled += enrolled;
     attendees.forEach((a) => allAttendees.push({ ...a, grade }));
+    absentees.forEach((a) => allAbsentees.push({ ...a, grade }));
   }
 
   const pct = overallEnrolled > 0 ? Math.round((overallCount / overallEnrolled) * 100) : 0;
-  return { overall: { count: overallCount, enrolled: overallEnrolled, pct, attendees: allAttendees }, byGrade };
+  return { overall: { count: overallCount, enrolled: overallEnrolled, pct, attendees: allAttendees, absentees: allAbsentees }, byGrade };
 }
 
 type AtRiskEntry = { userName: string; grade: string; lastSeen: string };
@@ -133,6 +149,7 @@ export default function AttendanceScreen() {
     title: string;
     date: string;
     attendees: { userId: string; name: string; grade?: string }[];
+    absentees: { userId: string; name: string; grade?: string }[];
     count: number;
     enrolled: number;
   };
@@ -321,6 +338,7 @@ export default function AttendanceScreen() {
                         title: "All Grades",
                         date: activeDate,
                         attendees: stats.overall.attendees.map((a) => ({ userId: a.userId, name: a.name, grade: a.grade })),
+                        absentees: stats.overall.absentees.map((a) => ({ userId: a.userId, name: a.name, grade: a.grade })),
                         count: stats.overall.count,
                         enrolled: stats.overall.enrolled,
                       })}
@@ -354,6 +372,7 @@ export default function AttendanceScreen() {
                             title: g,
                             date: activeDate,
                             attendees: gs.attendees.map((a) => ({ userId: a.userId, name: a.name })),
+                            absentees: gs.absentees.map((a) => ({ userId: a.userId, name: a.name })),
                             count: gs.count,
                             enrolled: gs.enrolled,
                           })}
@@ -451,18 +470,22 @@ export default function AttendanceScreen() {
                     </Text>
                   </View>
 
-                  {/* Attendee list */}
+                  {/* Student lists */}
                   <ScrollView style={statStyles.modalList} showsVerticalScrollIndicator={false}>
-                    {detailModal && detailModal.attendees.length === 0 && (
-                      <Text style={[statStyles.modalEmpty, { color: colors.mutedForeground }]}>
-                        No attendance recorded for this session.
-                      </Text>
+                    {/* ── Attended ── */}
+                    {detailModal && detailModal.attendees.length > 0 && (
+                      <View style={[statStyles.sectionLabel, { backgroundColor: colors.success + "18" }]}>
+                        <Feather name="check-circle" size={13} color={colors.success} />
+                        <Text style={[statStyles.sectionLabelText, { color: colors.success }]}>
+                          Attended ({detailModal.attendees.length})
+                        </Text>
+                      </View>
                     )}
                     {detailModal?.attendees.map((a, i) => {
                       const phone = STUDENT_PHONES[a.userId];
                       return (
                         <View
-                          key={`${a.userId}-${i}`}
+                          key={`att-${a.userId}-${i}`}
                           style={[statStyles.modalRow, { borderBottomColor: colors.border }]}
                         >
                           <View style={[statStyles.modalAvatar, { backgroundColor: colors.primary + "20" }]}>
@@ -488,6 +511,52 @@ export default function AttendanceScreen() {
                         </View>
                       );
                     })}
+
+                    {/* ── Absent ── */}
+                    {detailModal && detailModal.absentees.length > 0 && (
+                      <View style={[statStyles.sectionLabel, { backgroundColor: "#fef2f2", marginTop: 8 }]}>
+                        <Feather name="x-circle" size={13} color="#ef4444" />
+                        <Text style={[statStyles.sectionLabelText, { color: "#ef4444" }]}>
+                          Absent ({detailModal.absentees.length})
+                        </Text>
+                      </View>
+                    )}
+                    {detailModal?.absentees.map((a, i) => {
+                      const phone = STUDENT_PHONES[a.userId];
+                      return (
+                        <View
+                          key={`abs-${a.userId}-${i}`}
+                          style={[statStyles.modalRow, { borderBottomColor: colors.border, opacity: 0.75 }]}
+                        >
+                          <View style={[statStyles.modalAvatar, { backgroundColor: "#fee2e2" }]}>
+                            <Text style={[statStyles.modalInitials, { color: "#ef4444" }]}>
+                              {a.name.split(" ").map((n) => n[0]).join("").slice(0, 2).toUpperCase()}
+                            </Text>
+                          </View>
+                          <View style={{ flex: 1 }}>
+                            <Text style={[statStyles.modalName, { color: colors.foreground }]}>{a.name}</Text>
+                            <View style={statStyles.modalMeta}>
+                              {a.grade && (
+                                <Text style={[statStyles.modalGrade, { color: colors.mutedForeground }]}>{a.grade}</Text>
+                              )}
+                              {a.grade && phone && (
+                                <Text style={[statStyles.modalMetaDot, { color: colors.mutedForeground }]}>·</Text>
+                              )}
+                              {phone && (
+                                <Text style={[statStyles.modalPhone, { color: colors.mutedForeground }]}>{phone}</Text>
+                              )}
+                            </View>
+                          </View>
+                          <Feather name="x-circle" size={18} color="#ef4444" />
+                        </View>
+                      );
+                    })}
+
+                    {detailModal && detailModal.attendees.length === 0 && detailModal.absentees.length === 0 && (
+                      <Text style={[statStyles.modalEmpty, { color: colors.mutedForeground }]}>
+                        No records for this session.
+                      </Text>
+                    )}
                     <View style={{ height: 32 }} />
                   </ScrollView>
                 </TouchableOpacity>
@@ -833,4 +902,6 @@ const statStyles = StyleSheet.create({
   modalGrade: { fontSize: 12, fontFamily: "Inter_400Regular" },
   modalMetaDot: { fontSize: 12, fontFamily: "Inter_400Regular" },
   modalPhone: { fontSize: 12, fontFamily: "Inter_500Medium" },
+  sectionLabel: { flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 10, paddingVertical: 7, borderRadius: 8, marginBottom: 4 },
+  sectionLabelText: { fontSize: 12, fontFamily: "Inter_700Bold" },
 });
