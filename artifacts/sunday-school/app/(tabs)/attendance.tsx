@@ -11,7 +11,8 @@ import {
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { useAppData } from "@/context/AppDataContext";
+import { GRADE_ENROLLMENT, useAppData } from "@/context/AppDataContext";
+import type { AttendanceRecord } from "@/context/AppDataContext";
 import { useAuth } from "@/context/AuthContext";
 import { useColors } from "@/hooks/useColors";
 let QRCode: React.ComponentType<{ value: string; size: number }> | null = null;
@@ -19,6 +20,70 @@ try {
   QRCode = require("react-native-qrcode-svg").default;
 } catch {
   QRCode = null;
+}
+
+const GRADES = ["Grade 10", "Grade 11", "Grade 12"] as const;
+type Grade = typeof GRADES[number];
+
+type GradeStat = { count: number; enrolled: number; pct: number; date: string };
+
+function computeStats(records: AttendanceRecord[]): {
+  overallDate: string;
+  overall: { count: number; enrolled: number; pct: number };
+  byGrade: Partial<Record<Grade, GradeStat>>;
+} {
+  const byGrade: Partial<Record<Grade, GradeStat>> = {};
+  let overallCount = 0;
+  let overallEnrolled = 0;
+  let overallDate = "";
+  let overallTs = 0;
+
+  for (const grade of GRADES) {
+    const recs = records.filter((r) => r.className === grade);
+    if (!recs.length) continue;
+    const latestTs = Math.max(...recs.map((r) => r.timestamp));
+    const latestDate = recs.find((r) => r.timestamp === latestTs)!.date;
+    const count = recs.filter((r) => r.date === latestDate).length;
+    const enrolled = GRADE_ENROLLMENT[grade] ?? count;
+    const pct = Math.round((count / enrolled) * 100);
+    byGrade[grade] = { count, enrolled, pct, date: latestDate };
+    overallCount += count;
+    overallEnrolled += enrolled;
+    if (latestTs > overallTs) { overallTs = latestTs; overallDate = latestDate; }
+  }
+
+  const pct = overallEnrolled > 0 ? Math.round((overallCount / overallEnrolled) * 100) : 0;
+  return { overallDate, overall: { count: overallCount, enrolled: overallEnrolled, pct }, byGrade };
+}
+
+type AtRiskEntry = { userName: string; grade: string; lastSeen: string };
+
+function computeAtRisk(records: AttendanceRecord[]): AtRiskEntry[] {
+  const result: AtRiskEntry[] = [];
+  for (const grade of GRADES) {
+    const recs = records.filter((r) => r.className === grade);
+    const sortedDates = [...new Set(recs.map((r) => r.date))].sort((a, b) => {
+      const tA = Math.max(...recs.filter((r) => r.date === a).map((r) => r.timestamp));
+      const tB = Math.max(...recs.filter((r) => r.date === b).map((r) => r.timestamp));
+      return tB - tA;
+    });
+    if (sortedDates.length < 2) continue;
+    const [last, prev] = sortedDates;
+    const lastSet = new Set(recs.filter((r) => r.date === last).map((r) => r.userId));
+    const prevSet = new Set(recs.filter((r) => r.date === prev).map((r) => r.userId));
+    const roster = new Map<string, { userName: string; lastSeen: string; lastTs: number }>();
+    for (const r of recs) {
+      if (!roster.has(r.userId) || r.timestamp > roster.get(r.userId)!.lastTs) {
+        roster.set(r.userId, { userName: r.userName, lastSeen: r.date, lastTs: r.timestamp });
+      }
+    }
+    for (const [uid, info] of roster.entries()) {
+      if (!lastSet.has(uid) && !prevSet.has(uid)) {
+        result.push({ userName: info.userName, grade, lastSeen: info.lastSeen });
+      }
+    }
+  }
+  return result;
 }
 
 type Screen = "home" | "scanner" | "success" | "generate" | "qr_display";
@@ -38,7 +103,7 @@ export default function AttendanceScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const { user } = useAuth();
-  const { qrSession, generateQR, clearQR, markAttendance, getUserAttendance } = useAppData();
+  const { qrSession, generateQR, clearQR, markAttendance, getUserAttendance, attendanceRecords } = useAppData();
   const [screen, setScreen] = useState<Screen>("home");
   const [successDetails, setSuccessDetails] = useState({ date: "", className: "" });
   const [selectedClass, setSelectedClass] = useState("Grade 10-12");
@@ -46,6 +111,8 @@ export default function AttendanceScreen() {
 
   const topPad = Platform.OS === "web" ? 67 : insets.top;
   const isServantOrAdmin = user?.role === "servant" || user?.role === "admin";
+  const stats = isServantOrAdmin ? computeStats(attendanceRecords) : null;
+  const atRisk = isServantOrAdmin ? computeAtRisk(attendanceRecords) : [];
   const userAttendance = user ? getUserAttendance(user.id) : [];
 
   useEffect(() => {
@@ -193,6 +260,86 @@ export default function AttendanceScreen() {
                   <Feather name="chevron-right" size={18} color={colors.success} />
                 </View>
               </TouchableOpacity>
+            )}
+
+            {/* ── Attendance Stats ─────────────────────────── */}
+            {stats && (
+              <View style={[statStyles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
+                <View style={statStyles.cardHeader}>
+                  <Feather name="bar-chart-2" size={16} color={colors.primary} />
+                  <Text style={[statStyles.cardTitle, { color: colors.foreground }]}>This Week's Attendance</Text>
+                </View>
+                <Text style={[statStyles.dateLabel, { color: colors.mutedForeground }]}>{stats.overallDate}</Text>
+
+                {/* Overall bar */}
+                <View style={statStyles.overallRow}>
+                  <Text style={[statStyles.overallCount, { color: colors.foreground }]}>
+                    {stats.overall.count}/{stats.overall.enrolled}
+                  </Text>
+                  <View style={statStyles.pctBadgeWrap}>
+                    <Text style={[statStyles.pctBig, { color: colors.primary }]}>{stats.overall.pct}%</Text>
+                    <Text style={[statStyles.pctLabel, { color: colors.mutedForeground }]}>overall</Text>
+                  </View>
+                </View>
+                <View style={[statStyles.bar, { backgroundColor: colors.muted }]}>
+                  <View style={[statStyles.barFill, { width: `${stats.overall.pct}%` as any, backgroundColor: colors.primary }]} />
+                </View>
+
+                {/* Per-grade rows */}
+                <View style={[statStyles.divider, { backgroundColor: colors.border }]} />
+                {GRADES.map((g) => {
+                  const gs = stats.byGrade[g];
+                  if (!gs) return null;
+                  const gradeColors: Record<string, string> = { "Grade 10": "#3b82f6", "Grade 11": "#8b5cf6", "Grade 12": "#7a4a2a" };
+                  const gc = gradeColors[g] ?? colors.primary;
+                  return (
+                    <View key={g} style={statStyles.gradeRow}>
+                      <View style={[statStyles.gradeDot, { backgroundColor: gc }]} />
+                      <Text style={[statStyles.gradeName, { color: colors.foreground }]}>{g}</Text>
+                      <Text style={[statStyles.gradeCount, { color: colors.mutedForeground }]}>
+                        {gs.count}/{gs.enrolled}
+                      </Text>
+                      <View style={[statStyles.gradeBarBg, { backgroundColor: colors.muted }]}>
+                        <View style={[statStyles.gradeBarFill, { width: `${gs.pct}%` as any, backgroundColor: gc }]} />
+                      </View>
+                      <Text style={[statStyles.gradePct, { color: gc }]}>{gs.pct}%</Text>
+                    </View>
+                  );
+                })}
+              </View>
+            )}
+
+            {/* ── At-Risk Students ─────────────────────────── */}
+            {atRisk.length > 0 && (
+              <View style={[statStyles.riskCard, { backgroundColor: "#fff3e0", borderColor: "#f59e0b" }]}>
+                <View style={statStyles.riskHeader}>
+                  <Feather name="alert-triangle" size={15} color="#d97706" />
+                  <Text style={[statStyles.riskTitle, { color: "#92400e" }]}>
+                    Absent 2+ Weeks ({atRisk.length})
+                  </Text>
+                </View>
+                {atRisk.map((s, i) => (
+                  <View
+                    key={`${s.userName}-${i}`}
+                    style={[
+                      statStyles.riskRow,
+                      i < atRisk.length - 1 && { borderBottomWidth: 1, borderBottomColor: "#f59e0b40" },
+                    ]}
+                  >
+                    <View style={statStyles.riskAvatar}>
+                      <Text style={statStyles.riskInitials}>
+                        {s.userName.split(" ").map((n) => n[0]).join("").slice(0, 2).toUpperCase()}
+                      </Text>
+                    </View>
+                    <View style={statStyles.riskInfo}>
+                      <Text style={[statStyles.riskName, { color: "#92400e" }]}>{s.userName}</Text>
+                      <Text style={[statStyles.riskMeta, { color: "#b45309" }]}>
+                        {s.grade} · Last seen: {s.lastSeen.replace("Saturday, ", "")}
+                      </Text>
+                    </View>
+                  </View>
+                ))}
+              </View>
             )}
           </>
         )}
@@ -478,4 +625,36 @@ const styles = StyleSheet.create({
   timerText: { fontSize: 15, fontFamily: "Inter_600SemiBold" },
   endButton: { paddingHorizontal: 28, paddingVertical: 12, borderRadius: 12, borderWidth: 1.5 },
   endButtonText: { fontSize: 15, fontFamily: "Inter_600SemiBold" },
+});
+
+const statStyles = StyleSheet.create({
+  card: { borderRadius: 14, borderWidth: 1, padding: 16, gap: 10 },
+  cardHeader: { flexDirection: "row", alignItems: "center", gap: 8 },
+  cardTitle: { fontSize: 15, fontFamily: "Inter_600SemiBold" },
+  dateLabel: { fontSize: 12, fontFamily: "Inter_400Regular", marginTop: -4 },
+  overallRow: { flexDirection: "row", alignItems: "flex-end", justifyContent: "space-between" },
+  overallCount: { fontSize: 26, fontFamily: "Inter_700Bold", letterSpacing: -0.5 },
+  pctBadgeWrap: { alignItems: "flex-end" },
+  pctBig: { fontSize: 22, fontFamily: "Inter_700Bold" },
+  pctLabel: { fontSize: 11, fontFamily: "Inter_400Regular", marginTop: -2 },
+  bar: { height: 10, borderRadius: 5, overflow: "hidden" },
+  barFill: { height: 10, borderRadius: 5 },
+  divider: { height: 1, marginVertical: 2 },
+  gradeRow: { flexDirection: "row", alignItems: "center", gap: 8 },
+  gradeDot: { width: 8, height: 8, borderRadius: 4, flexShrink: 0 },
+  gradeName: { fontSize: 12, fontFamily: "Inter_500Medium", width: 64 },
+  gradeCount: { fontSize: 11, fontFamily: "Inter_400Regular", width: 36, textAlign: "right" },
+  gradeBarBg: { flex: 1, height: 6, borderRadius: 3, overflow: "hidden" },
+  gradeBarFill: { height: 6, borderRadius: 3 },
+  gradePct: { fontSize: 12, fontFamily: "Inter_700Bold", width: 36, textAlign: "right" },
+
+  riskCard: { borderRadius: 14, borderWidth: 1.5, overflow: "hidden" },
+  riskHeader: { flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 14, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: "#f59e0b50" },
+  riskTitle: { fontSize: 14, fontFamily: "Inter_700Bold" },
+  riskRow: { flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 14, paddingVertical: 11 },
+  riskAvatar: { width: 34, height: 34, borderRadius: 17, backgroundColor: "#f59e0b30", alignItems: "center", justifyContent: "center", flexShrink: 0 },
+  riskInitials: { fontSize: 11, fontFamily: "Inter_700Bold", color: "#d97706" },
+  riskInfo: { flex: 1, gap: 2 },
+  riskName: { fontSize: 13, fontFamily: "Inter_600SemiBold" },
+  riskMeta: { fontSize: 11, fontFamily: "Inter_400Regular" },
 });
