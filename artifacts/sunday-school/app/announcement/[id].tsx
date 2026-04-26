@@ -3,6 +3,7 @@ import { router, useLocalSearchParams } from "expo-router";
 import React from "react";
 import {
   Image,
+  ImageSourcePropType,
   Platform,
   ScrollView,
   StyleSheet,
@@ -18,6 +19,10 @@ const CATEGORY_COLORS: Record<string, string> = {
   Important: "#ef4444",
   Reminder: "#c9a84c",
   Event: "#4a7fcb",
+};
+
+const LOCAL_IMAGES: Record<string, ImageSourcePropType> = {
+  "2": require("@/assets/images/trip-gem.jpg"),
 };
 
 export default function AnnouncementDetailScreen() {
@@ -44,7 +49,10 @@ export default function AnnouncementDetailScreen() {
   }
 
   const catColor = CATEGORY_COLORS[announcement.category] ?? colors.primary;
-  const hasImage = !!announcement.imageUrl;
+  const imageSource: ImageSourcePropType | null =
+    LOCAL_IMAGES[announcement.id] ??
+    (announcement.imageUrl ? { uri: announcement.imageUrl } : null);
+  const hasImage = !!imageSource;
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
@@ -67,7 +75,7 @@ export default function AnnouncementDetailScreen() {
         {hasImage && (
           <View style={styles.heroWrap}>
             <Image
-              source={{ uri: announcement.imageUrl }}
+              source={imageSource!}
               style={styles.heroImage}
               resizeMode="cover"
             />

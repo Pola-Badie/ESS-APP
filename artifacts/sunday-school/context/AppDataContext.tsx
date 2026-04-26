@@ -205,7 +205,6 @@ const DEFAULT_ANNOUNCEMENTS: Announcement[] = [
     date: "April 22, 2026",
     category: "Event",
     postedBy: "ESS Servants",
-    imageUrl: "https://picsum.photos/seed/grandegyptianmuseum/800/450",
   },
   {
     id: "3",

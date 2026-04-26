@@ -1,5 +1,5 @@
 import React from "react";
-import { Image, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { Image, ImageSourcePropType, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import type { Announcement } from "@/context/AppDataContext";
 import { useColors } from "@/hooks/useColors";
 
@@ -7,6 +7,10 @@ const CATEGORY_COLORS: Record<Announcement["category"], string> = {
   Important: "#ef4444",
   Reminder: "#c9a84c",
   Event: "#4a7fcb",
+};
+
+const LOCAL_IMAGES: Record<string, ImageSourcePropType> = {
+  "2": require("@/assets/images/trip-gem.jpg"),
 };
 
 interface Props {
@@ -17,7 +21,12 @@ interface Props {
 export function AnnouncementCard({ announcement, onPress }: Props) {
   const colors = useColors();
   const catColor = CATEGORY_COLORS[announcement.category];
-  const hasImage = !!announcement.imageUrl;
+
+  const imageSource: ImageSourcePropType | null =
+    LOCAL_IMAGES[announcement.id] ??
+    (announcement.imageUrl ? { uri: announcement.imageUrl } : null);
+
+  const hasImage = !!imageSource;
 
   return (
     <TouchableOpacity
@@ -27,7 +36,7 @@ export function AnnouncementCard({ announcement, onPress }: Props) {
     >
       {hasImage && (
         <Image
-          source={{ uri: announcement.imageUrl }}
+          source={imageSource!}
           style={styles.coverImage}
           resizeMode="cover"
         />
