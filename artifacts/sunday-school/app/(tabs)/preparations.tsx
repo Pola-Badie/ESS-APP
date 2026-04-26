@@ -28,12 +28,14 @@ function TaskCard({
   isAdmin,
   onSubmit,
   onReview,
+  onViewDetails,
 }: {
   task: Task;
   currentUserId: string;
   isAdmin: boolean;
   onSubmit: (id: string) => void;
   onReview: (id: string) => void;
+  onViewDetails: (id: string) => void;
 }) {
   const colors = useColors();
   const cfg = STATUS_CONFIG[task.status];
@@ -61,9 +63,20 @@ function TaskCard({
         },
       ]}
     >
-      <View style={styles.cardTop}>
+      <TouchableOpacity
+        style={styles.cardTop}
+        onPress={() => onViewDetails(task.id)}
+        activeOpacity={0.7}
+      >
         <View style={{ flex: 1, gap: 4 }}>
-          <Text style={[styles.taskTitle, { color: colors.foreground }]}>{task.title}</Text>
+          <View style={styles.titleRow}>
+            <Text style={[styles.taskTitle, { color: colors.foreground }]}>{task.title}</Text>
+            {task.isEdited && (
+              <View style={[styles.editedBadge, { backgroundColor: colors.primary + "18" }]}>
+                <Text style={[styles.editedBadgeText, { color: colors.primary }]}>Edited</Text>
+              </View>
+            )}
+          </View>
           <View style={styles.metaRow}>
             <Feather name="users" size={12} color={colors.mutedForeground} />
             <Text style={[styles.metaText, { color: colors.mutedForeground }]}>
@@ -96,7 +109,7 @@ function TaskCard({
           <Feather name={cfg.icon} size={11} color={cfg.text} />
           <Text style={[styles.statusText, { color: cfg.text }]}>{task.status}</Text>
         </View>
-      </View>
+      </TouchableOpacity>
 
       <Text style={[styles.description, { color: colors.mutedForeground }]} numberOfLines={2}>
         {task.description}
@@ -266,6 +279,7 @@ export default function PreparationsScreen() {
               isAdmin={isAdmin}
               onSubmit={(id) => router.push({ pathname: "/submit-task", params: { id } })}
               onReview={handleReview}
+              onViewDetails={(id) => router.push({ pathname: "/task-detail", params: { id } })}
             />
           ))
         )}
@@ -295,7 +309,8 @@ const styles = StyleSheet.create({
   emptyText: { fontSize: 14, fontFamily: "Inter_400Regular", textAlign: "center", lineHeight: 20 },
   card: { borderRadius: 14, borderWidth: 1, overflow: "hidden" },
   cardTop: { flexDirection: "row", alignItems: "flex-start", gap: 10, padding: 14, paddingBottom: 8 },
-  taskTitle: { fontSize: 15, fontFamily: "Inter_600SemiBold", lineHeight: 20, marginBottom: 2 },
+  titleRow: { flexDirection: "row", alignItems: "center", gap: 7, flexWrap: "wrap", marginBottom: 2 },
+  taskTitle: { fontSize: 15, fontFamily: "Inter_600SemiBold", lineHeight: 20, flexShrink: 1 },
   metaRow: { flexDirection: "row", alignItems: "center", gap: 5 },
   metaText: { fontSize: 12, fontFamily: "Inter_400Regular" },
   metaDot: { fontSize: 14, fontFamily: "Inter_400Regular" },

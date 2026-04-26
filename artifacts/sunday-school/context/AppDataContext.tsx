@@ -60,6 +60,7 @@ export interface Task {
   createdAt: string;
   status: "Pending" | "Submitted" | "Reviewed";
   submission?: TaskSubmission;
+  isEdited?: boolean;
 }
 
 const ANNOUNCEMENTS_KEY = "@ess_announcements";
@@ -205,6 +206,8 @@ interface AppDataContextType {
   registerForTrip: (tripId: string, userId: string) => void;
   getUserAttendance: (userId: string) => AttendanceRecord[];
   addTask: (t: Omit<Task, "id" | "createdAt" | "status">) => void;
+  editTask: (id: string, updates: Partial<Pick<Task, "title" | "description" | "gradeClass" | "dueDate" | "assignedToId" | "assignedToName">>) => void;
+  deleteTask: (id: string) => void;
   submitTask: (id: string, submission: TaskSubmission) => void;
   deleteSubmission: (id: string) => void;
   markTaskReviewed: (id: string) => void;
@@ -224,6 +227,8 @@ const AppDataContext = createContext<AppDataContextType>({
   registerForTrip: () => {},
   getUserAttendance: () => [],
   addTask: () => {},
+  editTask: () => {},
+  deleteTask: () => {},
   submitTask: () => {},
   deleteSubmission: () => {},
   markTaskReviewed: () => {},
@@ -331,6 +336,20 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
     AsyncStorage.setItem(TASKS_KEY, JSON.stringify(updated));
   }
 
+  function editTask(id: string, updates: Partial<Pick<Task, "title" | "description" | "gradeClass" | "dueDate" | "assignedToId" | "assignedToName">>) {
+    const updated = tasks.map((t) =>
+      t.id === id ? { ...t, ...updates, isEdited: true } : t
+    );
+    setTasks(updated);
+    AsyncStorage.setItem(TASKS_KEY, JSON.stringify(updated));
+  }
+
+  function deleteTask(id: string) {
+    const updated = tasks.filter((t) => t.id !== id);
+    setTasks(updated);
+    AsyncStorage.setItem(TASKS_KEY, JSON.stringify(updated));
+  }
+
   function submitTask(id: string, submission: TaskSubmission) {
     const existing = tasks.find((t) => t.id === id);
     const isEdited = existing?.status === "Submitted" && !!existing.submission;
@@ -374,6 +393,8 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
         registerForTrip,
         getUserAttendance,
         addTask,
+        editTask,
+        deleteTask,
         submitTask,
         deleteSubmission,
         markTaskReviewed,
