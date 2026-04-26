@@ -262,6 +262,24 @@ export const GRADE_ENROLLMENT: Record<string, number> = {
   "Grade 12": 6,
 };
 
+export const STUDENT_PHONES: Record<string, string> = {
+  s10_1: "010-1234-5678",
+  s10_2: "011-2345-6789",
+  s10_3: "012-3456-7890",
+  s10_4: "015-3456-7890",
+  s10_5: "010-1122-3344",
+  s11_1: "011-2233-4455",
+  s11_2: "012-3344-5566",
+  s11_3: "015-4455-6677",
+  s11_4: "010-5566-7788",
+  s11_5: "011-6677-8899",
+  s12_1: "012-7788-9900",
+  s12_2: "015-8899-0011",
+  s12_3: "010-9901-1223",
+  s12_4: "011-0011-2234",
+  s12_5: "012-1122-3345",
+};
+
 const DEFAULT_ATTENDANCE: AttendanceRecord[] = [
   // ── April 27 ───────────────────────────────────────────────────────────
   { id: "att1",  userId: "s12_1", userName: "Pola Hany",     date: "Saturday, April 26, 2026", className: "Grade 12", timestamp: 1745733600000 },

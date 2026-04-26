@@ -12,7 +12,7 @@ import {
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { GRADE_ENROLLMENT, useAppData } from "@/context/AppDataContext";
+import { GRADE_ENROLLMENT, STUDENT_PHONES, useAppData } from "@/context/AppDataContext";
 import type { AttendanceRecord } from "@/context/AppDataContext";
 import { useAuth } from "@/context/AuthContext";
 import { useColors } from "@/hooks/useColors";
@@ -26,7 +26,8 @@ try {
 const GRADES = ["Grade 10", "Grade 11", "Grade 12"] as const;
 type Grade = typeof GRADES[number];
 
-type GradeStat = { count: number; enrolled: number; pct: number; attendees: string[] };
+type Attendee = { userId: string; name: string };
+type GradeStat = { count: number; enrolled: number; pct: number; attendees: Attendee[] };
 
 function getAvailableDates(records: AttendanceRecord[]): { label: string; full: string; ts: number }[] {
   const map = new Map<string, number>();
@@ -43,24 +44,24 @@ function getAvailableDates(records: AttendanceRecord[]): { label: string; full: 
 }
 
 function computeStats(records: AttendanceRecord[], date: string): {
-  overall: { count: number; enrolled: number; pct: number; attendees: { name: string; grade: string }[] };
+  overall: { count: number; enrolled: number; pct: number; attendees: (Attendee & { grade: string })[] };
   byGrade: Partial<Record<Grade, GradeStat>>;
 } {
   const byGrade: Partial<Record<Grade, GradeStat>> = {};
   let overallCount = 0;
   let overallEnrolled = 0;
-  const allAttendees: { name: string; grade: string }[] = [];
+  const allAttendees: (Attendee & { grade: string })[] = [];
 
   for (const grade of GRADES) {
     const recs = records.filter((r) => r.className === grade && r.date === date);
-    const attendees = recs.map((r) => r.userName);
+    const attendees: Attendee[] = recs.map((r) => ({ userId: r.userId, name: r.userName }));
     const count = attendees.length;
     const enrolled = GRADE_ENROLLMENT[grade] ?? count;
     const pct = enrolled > 0 ? Math.round((count / enrolled) * 100) : 0;
     byGrade[grade] = { count, enrolled, pct, attendees };
     overallCount += count;
     overallEnrolled += enrolled;
-    attendees.forEach((name) => allAttendees.push({ name, grade }));
+    attendees.forEach((a) => allAttendees.push({ ...a, grade }));
   }
 
   const pct = overallEnrolled > 0 ? Math.round((overallCount / overallEnrolled) * 100) : 0;
@@ -131,7 +132,7 @@ export default function AttendanceScreen() {
   type DetailModal = {
     title: string;
     date: string;
-    attendees: { name: string; grade?: string }[];
+    attendees: { userId: string; name: string; grade?: string }[];
     count: number;
     enrolled: number;
   };
@@ -319,7 +320,7 @@ export default function AttendanceScreen() {
                       onPress={() => setDetailModal({
                         title: "All Grades",
                         date: activeDate,
-                        attendees: stats.overall.attendees.map((a) => ({ name: a.name, grade: a.grade })),
+                        attendees: stats.overall.attendees.map((a) => ({ userId: a.userId, name: a.name, grade: a.grade })),
                         count: stats.overall.count,
                         enrolled: stats.overall.enrolled,
                       })}
@@ -352,7 +353,7 @@ export default function AttendanceScreen() {
                           onPress={() => setDetailModal({
                             title: g,
                             date: activeDate,
-                            attendees: gs.attendees.map((name) => ({ name })),
+                            attendees: gs.attendees.map((a) => ({ userId: a.userId, name: a.name })),
                             count: gs.count,
                             enrolled: gs.enrolled,
                           })}
@@ -457,25 +458,36 @@ export default function AttendanceScreen() {
                         No attendance recorded for this session.
                       </Text>
                     )}
-                    {detailModal?.attendees.map((a, i) => (
-                      <View
-                        key={`${a.name}-${i}`}
-                        style={[statStyles.modalRow, { borderBottomColor: colors.border }]}
-                      >
-                        <View style={[statStyles.modalAvatar, { backgroundColor: colors.primary + "20" }]}>
-                          <Text style={[statStyles.modalInitials, { color: colors.primary }]}>
-                            {a.name.split(" ").map((n) => n[0]).join("").slice(0, 2).toUpperCase()}
-                          </Text>
+                    {detailModal?.attendees.map((a, i) => {
+                      const phone = STUDENT_PHONES[a.userId];
+                      return (
+                        <View
+                          key={`${a.userId}-${i}`}
+                          style={[statStyles.modalRow, { borderBottomColor: colors.border }]}
+                        >
+                          <View style={[statStyles.modalAvatar, { backgroundColor: colors.primary + "20" }]}>
+                            <Text style={[statStyles.modalInitials, { color: colors.primary }]}>
+                              {a.name.split(" ").map((n) => n[0]).join("").slice(0, 2).toUpperCase()}
+                            </Text>
+                          </View>
+                          <View style={{ flex: 1 }}>
+                            <Text style={[statStyles.modalName, { color: colors.foreground }]}>{a.name}</Text>
+                            <View style={statStyles.modalMeta}>
+                              {a.grade && (
+                                <Text style={[statStyles.modalGrade, { color: colors.mutedForeground }]}>{a.grade}</Text>
+                              )}
+                              {a.grade && phone && (
+                                <Text style={[statStyles.modalMetaDot, { color: colors.mutedForeground }]}>·</Text>
+                              )}
+                              {phone && (
+                                <Text style={[statStyles.modalPhone, { color: colors.primary }]}>{phone}</Text>
+                              )}
+                            </View>
+                          </View>
+                          <Feather name="check-circle" size={18} color={colors.success} />
                         </View>
-                        <View style={{ flex: 1 }}>
-                          <Text style={[statStyles.modalName, { color: colors.foreground }]}>{a.name}</Text>
-                          {a.grade && (
-                            <Text style={[statStyles.modalGrade, { color: colors.mutedForeground }]}>{a.grade}</Text>
-                          )}
-                        </View>
-                        <Feather name="check-circle" size={18} color={colors.success} />
-                      </View>
-                    ))}
+                      );
+                    })}
                     <View style={{ height: 32 }} />
                   </ScrollView>
                 </TouchableOpacity>
@@ -817,5 +829,8 @@ const statStyles = StyleSheet.create({
   modalAvatar: { width: 38, height: 38, borderRadius: 19, alignItems: "center", justifyContent: "center", flexShrink: 0 },
   modalInitials: { fontSize: 13, fontFamily: "Inter_700Bold" },
   modalName: { fontSize: 14, fontFamily: "Inter_600SemiBold" },
-  modalGrade: { fontSize: 12, fontFamily: "Inter_400Regular", marginTop: 1 },
+  modalMeta: { flexDirection: "row", alignItems: "center", gap: 4, marginTop: 1 },
+  modalGrade: { fontSize: 12, fontFamily: "Inter_400Regular" },
+  modalMetaDot: { fontSize: 12, fontFamily: "Inter_400Regular" },
+  modalPhone: { fontSize: 12, fontFamily: "Inter_500Medium" },
 });
