@@ -68,7 +68,7 @@ function TaskCard({
         onPress={() => onViewDetails(task.id)}
         activeOpacity={0.7}
       >
-        <View style={{ flex: 1, gap: 4 }}>
+        <View style={{ flex: 1, gap: 4, minWidth: 0 }}>
           <View style={styles.titleRow}>
             <Text style={[styles.taskTitle, { color: colors.foreground }]}>{task.title}</Text>
             {task.isEdited && (
@@ -314,7 +314,7 @@ const styles = StyleSheet.create({
   metaRow: { flexDirection: "row", alignItems: "center", gap: 5 },
   metaText: { fontSize: 12, fontFamily: "Inter_400Regular" },
   metaDot: { fontSize: 14, fontFamily: "Inter_400Regular" },
-  statusBadge: { flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: 9, paddingVertical: 5, borderRadius: 20, alignSelf: "flex-start" },
+  statusBadge: { flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: 9, paddingVertical: 5, borderRadius: 20, alignSelf: "flex-start", flexShrink: 0 },
   statusText: { fontSize: 11, fontFamily: "Inter_600SemiBold", textTransform: "uppercase", letterSpacing: 0.4 },
   description: { fontSize: 13, fontFamily: "Inter_400Regular", lineHeight: 19, paddingHorizontal: 14, paddingBottom: 12 },
   submissionBox: { margin: 12, marginTop: 0, borderRadius: 10, borderWidth: 1, padding: 12, gap: 8 },
