@@ -148,15 +148,6 @@ export default function LoginScreen() {
             )}
           </TouchableOpacity>
 
-          <View style={styles.demoHints}>
-            <Text style={[styles.demoTitle, { color: colors.mutedForeground }]}>Demo accounts:</Text>
-            <Text style={[styles.demoText, { color: colors.mutedForeground }]}>
-              student@church.com / servant@church.com / admin@church.com
-            </Text>
-            <Text style={[styles.demoText, { color: colors.mutedForeground }]}>
-              Password: password
-            </Text>
-          </View>
         </View>
       </View>
     </KeyboardAvoidingView>
@@ -240,17 +231,32 @@ const styles = StyleSheet.create({
     fontFamily: "Inter_600SemiBold",
   },
   demoHints: {
-    alignItems: "center",
-    gap: 4,
-    marginTop: 8,
+    gap: 8,
+    marginTop: 4,
   },
   demoTitle: {
     fontSize: 12,
     fontFamily: "Inter_600SemiBold",
+    textAlign: "center",
   },
-  demoText: {
+  demoChips: {
+    gap: 8,
+  },
+  demoChip: {
+    borderRadius: 12,
+    borderWidth: 1,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  demoChipRole: {
+    fontSize: 13,
+    fontFamily: "Inter_600SemiBold",
+  },
+  demoChipEmail: {
     fontSize: 12,
     fontFamily: "Inter_400Regular",
-    textAlign: "center",
   },
 });
