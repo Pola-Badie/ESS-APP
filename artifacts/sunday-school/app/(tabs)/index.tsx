@@ -1,9 +1,8 @@
 import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import { router } from "expo-router";
-import React, { useRef, useState } from "react";
+import React, { useState } from "react";
 import {
-  FlatList,
   Modal,
   Platform,
   RefreshControl,
@@ -30,6 +29,57 @@ const MONTHS = [
 const DAYS = Array.from({ length: 31 }, (_, i) => i + 1);
 const YEARS = [2026, 2027, 2028];
 
+const ITEM_H = 44;
+
+function PickerCol({
+  items,
+  selected,
+  onSelect,
+  getLabel,
+}: {
+  items: (string | number)[];
+  selected: string | number;
+  onSelect: (v: string | number) => void;
+  getLabel: (v: string | number) => string;
+}) {
+  const colors = useColors();
+  return (
+    <ScrollView
+      style={dpStyles.col}
+      showsVerticalScrollIndicator={false}
+      nestedScrollEnabled
+    >
+      {items.map((item) => {
+        const sel = item === selected;
+        return (
+          <TouchableOpacity
+            key={String(item)}
+            style={[
+              dpStyles.colItem,
+              { height: ITEM_H },
+              sel && { backgroundColor: colors.primary + "20" },
+            ]}
+            onPress={() => {
+              Haptics.selectionAsync();
+              onSelect(item);
+            }}
+          >
+            <Text
+              style={[
+                dpStyles.colItemText,
+                { color: sel ? colors.primary : colors.foreground },
+                sel && { fontFamily: "Inter_700Bold" },
+              ]}
+            >
+              {getLabel(item)}
+            </Text>
+          </TouchableOpacity>
+        );
+      })}
+    </ScrollView>
+  );
+}
+
 function DatePickerModal({
   visible,
   initial,
@@ -46,91 +96,33 @@ function DatePickerModal({
   const [day, setDay] = useState(initial.day);
   const [year, setYear] = useState(initial.year);
 
-  const ITEM_H = 44;
-
-  function Col<T>({
-    data,
-    selected,
-    onSelect,
-    label,
-  }: {
-    data: T[];
-    selected: T;
-    onSelect: (v: T) => void;
-    label: (v: T) => string;
-  }) {
-    const ref = useRef<FlatList>(null);
-    return (
-      <View style={dpStyles.col}>
-        <FlatList
-          ref={ref}
-          data={data}
-          keyExtractor={(_, i) => String(i)}
-          showsVerticalScrollIndicator={false}
-          snapToInterval={ITEM_H}
-          decelerationRate="fast"
-          style={{ maxHeight: ITEM_H * 5 }}
-          renderItem={({ item }) => {
-            const sel = item === selected;
-            return (
-              <TouchableOpacity
-                style={[
-                  dpStyles.colItem,
-                  { height: ITEM_H },
-                  sel && { backgroundColor: colors.primary + "18" },
-                ]}
-                onPress={() => {
-                  Haptics.selectionAsync();
-                  onSelect(item);
-                }}
-              >
-                <Text
-                  style={[
-                    dpStyles.colItemText,
-                    { color: sel ? colors.primary : colors.foreground },
-                    sel && { fontFamily: "Inter_700Bold" },
-                  ]}
-                >
-                  {label(item)}
-                </Text>
-              </TouchableOpacity>
-            );
-          }}
-        />
-      </View>
-    );
-  }
-
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
       <TouchableOpacity style={dpStyles.overlay} activeOpacity={1} onPress={onClose}>
-        <TouchableOpacity
-          style={[dpStyles.sheet, { backgroundColor: colors.card }]}
-          activeOpacity={1}
-        >
+        <TouchableOpacity style={[dpStyles.sheet, { backgroundColor: colors.card }]} activeOpacity={1}>
           <View style={[dpStyles.handle, { backgroundColor: colors.border }]} />
           <Text style={[dpStyles.title, { color: colors.foreground }]}>Select Due Date</Text>
 
           <View style={[dpStyles.pickerRow, { borderColor: colors.border }]}>
-            <Col
-              data={MONTHS}
+            <PickerCol
+              items={MONTHS}
               selected={MONTHS[month]}
-              onSelect={(m) => setMonth(MONTHS.indexOf(m))}
-              label={(m) => m.slice(0, 3)}
+              onSelect={(m) => setMonth(MONTHS.indexOf(m as string))}
+              getLabel={(m) => (m as string).slice(0, 3)}
             />
             <View style={[dpStyles.colDivider, { backgroundColor: colors.border }]} />
-            <Col
-              data={DAYS}
+            <PickerCol
+              items={DAYS}
               selected={day}
-              onSelect={setDay}
-              label={(d) => String(d)}
+              onSelect={(d) => setDay(d as number)}
+              getLabel={(d) => String(d)}
             />
             <View style={[dpStyles.colDivider, { backgroundColor: colors.border }]} />
-            <Col
-              data={YEARS}
+            <PickerCol
+              items={YEARS}
               selected={year}
-              onSelect={setYear}
-              label={(y) => String(y)}
+              onSelect={(y) => setYear(y as number)}
+              getLabel={(y) => String(y)}
             />
           </View>
 
