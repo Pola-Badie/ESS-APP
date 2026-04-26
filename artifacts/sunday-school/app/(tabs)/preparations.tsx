@@ -222,11 +222,7 @@ export default function PreparationsScreen() {
         )}
       </View>
 
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        contentContainerStyle={styles.filtersRow}
-      >
+      <View style={styles.filtersRow}>
         {(["All", "Pending", "Submitted", "Reviewed"] as const).map((f) => (
           <TouchableOpacity
             key={f}
@@ -251,7 +247,7 @@ export default function PreparationsScreen() {
             </Text>
           </TouchableOpacity>
         ))}
-      </ScrollView>
+      </View>
 
       <ScrollView
         contentContainerStyle={[
@@ -300,7 +296,7 @@ const styles = StyleSheet.create({
   title: { fontSize: 26, fontFamily: "Inter_700Bold", letterSpacing: -0.5 },
   subtitle: { fontSize: 13, fontFamily: "Inter_400Regular" },
   addBtn: { width: 40, height: 40, borderRadius: 20, alignItems: "center", justifyContent: "center", marginTop: 4 },
-  filtersRow: { paddingHorizontal: 20, gap: 8, paddingBottom: 12 },
+  filtersRow: { flexDirection: "row", flexWrap: "wrap", paddingHorizontal: 20, gap: 8, paddingBottom: 12 },
   filterChip: { paddingHorizontal: 16, paddingVertical: 8, borderRadius: 20, borderWidth: 1 },
   filterText: { fontSize: 13, fontFamily: "Inter_500Medium" },
   list: { paddingHorizontal: 20, gap: 14 },
