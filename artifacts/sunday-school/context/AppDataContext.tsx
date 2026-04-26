@@ -329,7 +329,7 @@ const DEFAULT_ATTENDANCE: AttendanceRecord[] = [
   { id: "att27", userId: "s10_2", userName: "Bishoy Nader",  date: "Saturday, April 5, 2026",  className: "Grade 10", timestamp: 1743919440000 },
 ];
 
-const ATTENDANCE_DEFAULTS_KEY = "@ess_attendance_defaults_v2";
+const ATTENDANCE_DEFAULTS_KEY = "@ess_attendance_defaults_v3";
 
 interface AppDataContextType {
   announcements: Announcement[];
@@ -401,21 +401,19 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       if (annData) setAnnouncements(JSON.parse(annData));
       if (tripData) setTrips(JSON.parse(tripData));
       const defaultsSeeded = await AsyncStorage.getItem(ATTENDANCE_DEFAULTS_KEY);
-      if (attData) {
-        const stored: AttendanceRecord[] = JSON.parse(attData);
-        if (!defaultsSeeded) {
-          const storedIds = new Set(stored.map((r) => r.id));
-          const merged = [...stored, ...DEFAULT_ATTENDANCE.filter((r) => !storedIds.has(r.id))];
-          setAttendanceRecords(merged);
-          AsyncStorage.setItem(ATTENDANCE_KEY, JSON.stringify(merged));
-          AsyncStorage.setItem(ATTENDANCE_DEFAULTS_KEY, "1");
-        } else {
-          setAttendanceRecords(stored);
-        }
+      if (!defaultsSeeded) {
+        const realScans = attData
+          ? (JSON.parse(attData) as AttendanceRecord[]).filter((r) => !r.id.startsWith("att"))
+          : [];
+        const fresh = [...DEFAULT_ATTENDANCE, ...realScans];
+        setAttendanceRecords(fresh);
+        AsyncStorage.setItem(ATTENDANCE_KEY, JSON.stringify(fresh));
+        AsyncStorage.setItem(ATTENDANCE_DEFAULTS_KEY, "1");
+      } else if (attData) {
+        setAttendanceRecords(JSON.parse(attData));
       } else {
         setAttendanceRecords(DEFAULT_ATTENDANCE);
         AsyncStorage.setItem(ATTENDANCE_KEY, JSON.stringify(DEFAULT_ATTENDANCE));
-        AsyncStorage.setItem(ATTENDANCE_DEFAULTS_KEY, "1");
       }
       if (taskData) {
         const stored: Task[] = JSON.parse(taskData);
