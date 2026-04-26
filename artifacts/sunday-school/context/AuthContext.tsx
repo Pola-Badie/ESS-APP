@@ -49,6 +49,28 @@ const MOCK_USERS: { email: string; password: string; user: User }[] = [
     },
   },
   {
+    email: "sarah@church.com",
+    password: "password",
+    user: {
+      id: "4",
+      name: "Sarah Nabil",
+      email: "sarah@church.com",
+      role: "servant",
+      church: "Church of Archangel Michael",
+    },
+  },
+  {
+    email: "peter@church.com",
+    password: "password",
+    user: {
+      id: "5",
+      name: "Peter Samir",
+      email: "peter@church.com",
+      role: "servant",
+      church: "Church of Archangel Michael",
+    },
+  },
+  {
     email: "admin@church.com",
     password: "password",
     user: {
@@ -60,6 +82,10 @@ const MOCK_USERS: { email: string; password: string; user: User }[] = [
     },
   },
 ];
+
+export const ALL_SERVANTS = MOCK_USERS
+  .filter((u) => u.user.role === "servant")
+  .map((u) => ({ id: u.user.id, name: u.user.name, email: u.user.email }));
 
 const AuthContext = createContext<AuthContextType>({
   user: null,

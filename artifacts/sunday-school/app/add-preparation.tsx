@@ -13,16 +13,10 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAppData } from "@/context/AppDataContext";
-import { useAuth } from "@/context/AuthContext";
+import { ALL_SERVANTS, useAuth } from "@/context/AuthContext";
 import { useColors } from "@/hooks/useColors";
 
 const CLASSES = ["Grade 10", "Grade 11", "Grade 12", "Grade 10-12", "All Grades"];
-
-export const MOCK_SERVANTS = [
-  { id: "2", name: "Mark Girgis" },
-  { id: "4", name: "Sarah Nabil" },
-  { id: "5", name: "Peter Samir" },
-];
 
 export default function AddTaskScreen() {
   const colors = useColors();
@@ -34,7 +28,7 @@ export default function AddTaskScreen() {
   const [description, setDescription] = useState("");
   const [gradeClass, setGradeClass] = useState("Grade 10-12");
   const [dueDate, setDueDate] = useState("");
-  const [assignedToId, setAssignedToId] = useState(MOCK_SERVANTS[0].id);
+  const [assignedToId, setAssignedToId] = useState(ALL_SERVANTS[0]?.id ?? "");
 
   if (user?.role !== "admin") {
     return (
@@ -52,7 +46,7 @@ export default function AddTaskScreen() {
 
   const topPad = Platform.OS === "web" ? 67 : insets.top;
   const canSubmit = title.trim() && description.trim() && dueDate.trim();
-  const assignedTo = MOCK_SERVANTS.find((s) => s.id === assignedToId)!;
+  const assignedTo = ALL_SERVANTS.find((s) => s.id === assignedToId)!;
 
   function handleCreate() {
     if (!canSubmit || !user) return;
@@ -99,7 +93,7 @@ export default function AddTaskScreen() {
         <View style={styles.fieldGroup}>
           <Text style={[styles.label, { color: colors.mutedForeground }]}>Assign To</Text>
           <View style={styles.servantRow}>
-            {MOCK_SERVANTS.map((s) => (
+            {ALL_SERVANTS.map((s) => (
               <TouchableOpacity
                 key={s.id}
                 style={[

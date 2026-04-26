@@ -1,8 +1,10 @@
 import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import { router } from "expo-router";
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import {
+  FlatList,
+  Modal,
   Platform,
   RefreshControl,
   ScrollView,
@@ -17,15 +19,160 @@ import { AnnouncementCard } from "@/components/AnnouncementCard";
 import { MeetingCard } from "@/components/MeetingCard";
 import { VerseCard } from "@/components/VerseCard";
 import { useAppData } from "@/context/AppDataContext";
-import { useAuth } from "@/context/AuthContext";
+import { ALL_SERVANTS, useAuth } from "@/context/AuthContext";
 import { useColors } from "@/hooks/useColors";
 import type { Task } from "@/context/AppDataContext";
 
-const SERVANTS = [
-  { id: "2", name: "Mark Girgis" },
-  { id: "4", name: "Sarah Nabil" },
-  { id: "5", name: "Peter Samir" },
+const MONTHS = [
+  "January","February","March","April","May","June",
+  "July","August","September","October","November","December",
 ];
+const DAYS = Array.from({ length: 31 }, (_, i) => i + 1);
+const YEARS = [2026, 2027, 2028];
+
+function DatePickerModal({
+  visible,
+  initial,
+  onClose,
+  onConfirm,
+}: {
+  visible: boolean;
+  initial: { month: number; day: number; year: number };
+  onClose: () => void;
+  onConfirm: (month: number, day: number, year: number) => void;
+}) {
+  const colors = useColors();
+  const [month, setMonth] = useState(initial.month);
+  const [day, setDay] = useState(initial.day);
+  const [year, setYear] = useState(initial.year);
+
+  const ITEM_H = 44;
+
+  function Col<T>({
+    data,
+    selected,
+    onSelect,
+    label,
+  }: {
+    data: T[];
+    selected: T;
+    onSelect: (v: T) => void;
+    label: (v: T) => string;
+  }) {
+    const ref = useRef<FlatList>(null);
+    return (
+      <View style={dpStyles.col}>
+        <FlatList
+          ref={ref}
+          data={data}
+          keyExtractor={(_, i) => String(i)}
+          showsVerticalScrollIndicator={false}
+          snapToInterval={ITEM_H}
+          decelerationRate="fast"
+          style={{ maxHeight: ITEM_H * 5 }}
+          renderItem={({ item }) => {
+            const sel = item === selected;
+            return (
+              <TouchableOpacity
+                style={[
+                  dpStyles.colItem,
+                  { height: ITEM_H },
+                  sel && { backgroundColor: colors.primary + "18" },
+                ]}
+                onPress={() => {
+                  Haptics.selectionAsync();
+                  onSelect(item);
+                }}
+              >
+                <Text
+                  style={[
+                    dpStyles.colItemText,
+                    { color: sel ? colors.primary : colors.foreground },
+                    sel && { fontFamily: "Inter_700Bold" },
+                  ]}
+                >
+                  {label(item)}
+                </Text>
+              </TouchableOpacity>
+            );
+          }}
+        />
+      </View>
+    );
+  }
+
+  return (
+    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
+      <TouchableOpacity style={dpStyles.overlay} activeOpacity={1} onPress={onClose}>
+        <TouchableOpacity
+          style={[dpStyles.sheet, { backgroundColor: colors.card }]}
+          activeOpacity={1}
+        >
+          <View style={[dpStyles.handle, { backgroundColor: colors.border }]} />
+          <Text style={[dpStyles.title, { color: colors.foreground }]}>Select Due Date</Text>
+
+          <View style={[dpStyles.pickerRow, { borderColor: colors.border }]}>
+            <Col
+              data={MONTHS}
+              selected={MONTHS[month]}
+              onSelect={(m) => setMonth(MONTHS.indexOf(m))}
+              label={(m) => m.slice(0, 3)}
+            />
+            <View style={[dpStyles.colDivider, { backgroundColor: colors.border }]} />
+            <Col
+              data={DAYS}
+              selected={day}
+              onSelect={setDay}
+              label={(d) => String(d)}
+            />
+            <View style={[dpStyles.colDivider, { backgroundColor: colors.border }]} />
+            <Col
+              data={YEARS}
+              selected={year}
+              onSelect={setYear}
+              label={(y) => String(y)}
+            />
+          </View>
+
+          <View style={dpStyles.btnRow}>
+            <TouchableOpacity
+              style={[dpStyles.cancelBtn, { borderColor: colors.border }]}
+              onPress={onClose}
+            >
+              <Text style={[dpStyles.cancelText, { color: colors.mutedForeground }]}>Cancel</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={[dpStyles.confirmBtn, { backgroundColor: colors.primary }]}
+              onPress={() => {
+                Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+                onConfirm(month, day, year);
+              }}
+            >
+              <Text style={dpStyles.confirmText}>Confirm</Text>
+            </TouchableOpacity>
+          </View>
+        </TouchableOpacity>
+      </TouchableOpacity>
+    </Modal>
+  );
+}
+
+const dpStyles = StyleSheet.create({
+  overlay: { flex: 1, justifyContent: "flex-end", backgroundColor: "rgba(0,0,0,0.35)" },
+  sheet: { borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 20, paddingBottom: 36, gap: 16 },
+  handle: { width: 40, height: 4, borderRadius: 2, alignSelf: "center", marginBottom: 4 },
+  title: { fontSize: 16, fontFamily: "Inter_600SemiBold", textAlign: "center" },
+  pickerRow: { flexDirection: "row", borderRadius: 14, borderWidth: 1, overflow: "hidden" },
+  col: { flex: 1 },
+  colDivider: { width: 1 },
+  colItem: { alignItems: "center", justifyContent: "center", paddingHorizontal: 4 },
+  colItemText: { fontSize: 15, fontFamily: "Inter_500Medium" },
+  btnRow: { flexDirection: "row", gap: 12, marginTop: 4 },
+  cancelBtn: { flex: 1, paddingVertical: 13, borderRadius: 12, borderWidth: 1, alignItems: "center" },
+  cancelText: { fontSize: 15, fontFamily: "Inter_500Medium" },
+  confirmBtn: { flex: 2, paddingVertical: 13, borderRadius: 12, alignItems: "center" },
+  confirmText: { fontSize: 15, fontFamily: "Inter_600SemiBold", color: "#ffffff" },
+});
 
 const STUDENT_QUICK_ACTIONS = [
   { icon: "camera" as const, label: "Attendance", route: "/(tabs)/attendance" as const },
@@ -168,22 +315,31 @@ export default function HomeScreen() {
     weekday: "long", month: "long", day: "numeric",
   });
 
-  const [assignedToId, setAssignedToId] = useState(SERVANTS[0].id);
+  const now = new Date();
+  const [assignedToId, setAssignedToId] = useState(ALL_SERVANTS[0]?.id ?? "");
   const [topic, setTopic] = useState("");
-  const [dueDate, setDueDate] = useState("");
+  const [showDatePicker, setShowDatePicker] = useState(false);
+  const [pickerMonth, setPickerMonth] = useState(now.getMonth());
+  const [pickerDay, setPickerDay] = useState(now.getDate() + 7 > 28 ? 28 : now.getDate() + 7);
+  const [pickerYear, setPickerYear] = useState(now.getFullYear());
+  const [dateConfirmed, setDateConfirmed] = useState(false);
   const [assigning, setAssigning] = useState(false);
 
-  const canAssign = topic.trim().length > 0 && dueDate.trim().length > 0;
+  const formattedDate = dateConfirmed
+    ? `${MONTHS[pickerMonth]} ${pickerDay}, ${pickerYear}`
+    : "";
+
+  const canAssign = topic.trim().length > 0 && dateConfirmed;
 
   function handleQuickAssign() {
     if (!canAssign || !user) return;
-    const servant = SERVANTS.find((s) => s.id === assignedToId)!;
+    const servant = ALL_SERVANTS.find((s) => s.id === assignedToId)!;
     setAssigning(true);
     addTask({
       title: topic.trim(),
       description: topic.trim(),
       gradeClass: "All Grades",
-      dueDate: dueDate.trim(),
+      dueDate: formattedDate,
       assignedToId: servant.id,
       assignedToName: servant.name,
       assignedById: user.id,
@@ -191,7 +347,7 @@ export default function HomeScreen() {
     });
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     setTopic("");
-    setDueDate("");
+    setDateConfirmed(false);
     setAssigning(false);
   }
 
@@ -308,7 +464,7 @@ export default function HomeScreen() {
 
               <Text style={[styles.fieldLabel, { color: colors.mutedForeground }]}>Assign To</Text>
               <View style={styles.servantRow}>
-                {SERVANTS.map((s) => {
+                {ALL_SERVANTS.map((s) => {
                   const selected = assignedToId === s.id;
                   return (
                     <TouchableOpacity
@@ -351,16 +507,34 @@ export default function HomeScreen() {
               />
 
               <Text style={[styles.fieldLabel, { color: colors.mutedForeground }]}>Due Date</Text>
-              <TextInput
-                style={[styles.assignInput, { backgroundColor: colors.muted, borderColor: colors.border, color: colors.foreground }]}
-                value={dueDate}
-                onChangeText={setDueDate}
-                placeholder="e.g. May 10, 2026"
-                placeholderTextColor={colors.mutedForeground}
-                maxLength={30}
-                returnKeyType="done"
-                onSubmitEditing={handleQuickAssign}
-              />
+              <TouchableOpacity
+                style={[
+                  styles.datePicker,
+                  {
+                    backgroundColor: colors.muted,
+                    borderColor: dateConfirmed ? colors.primary : colors.border,
+                  },
+                ]}
+                onPress={() => setShowDatePicker(true)}
+                activeOpacity={0.8}
+              >
+                <Feather
+                  name="calendar"
+                  size={16}
+                  color={dateConfirmed ? colors.primary : colors.mutedForeground}
+                />
+                <Text
+                  style={[
+                    styles.datePickerText,
+                    { color: dateConfirmed ? colors.foreground : colors.mutedForeground },
+                  ]}
+                >
+                  {dateConfirmed ? formattedDate : "Tap to select a date"}
+                </Text>
+                {dateConfirmed && (
+                  <Feather name="check-circle" size={15} color={colors.primary} />
+                )}
+              </TouchableOpacity>
 
               <TouchableOpacity
                 style={[styles.assignBtn, { backgroundColor: canAssign ? colors.primary : colors.muted }]}
@@ -381,6 +555,19 @@ export default function HomeScreen() {
               </TouchableOpacity>
             </View>
           )}
+
+          <DatePickerModal
+            visible={showDatePicker}
+            initial={{ month: pickerMonth, day: pickerDay, year: pickerYear }}
+            onClose={() => setShowDatePicker(false)}
+            onConfirm={(m, d, y) => {
+              setPickerMonth(m);
+              setPickerDay(d);
+              setPickerYear(y);
+              setDateConfirmed(true);
+              setShowDatePicker(false);
+            }}
+          />
 
           {/* Admin: all tasks list (what's assigned & to whom) */}
           {isAdmin && (
@@ -575,6 +762,20 @@ const styles = StyleSheet.create({
   assignBtnText: { fontSize: 15, fontFamily: "Inter_600SemiBold" },
   fullFormLink: { alignItems: "center", paddingTop: 2 },
   fullFormLinkText: { fontSize: 12, fontFamily: "Inter_400Regular" },
+  datePicker: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    borderRadius: 10,
+    borderWidth: 1,
+    paddingHorizontal: 13,
+    paddingVertical: 13,
+  },
+  datePickerText: {
+    flex: 1,
+    fontSize: 14,
+    fontFamily: "Inter_400Regular",
+  },
 
   allSubmissionsLabel: {
     fontSize: 12,
