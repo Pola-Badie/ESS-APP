@@ -117,6 +117,41 @@ function SubmissionCard({ task, onPress }: { task: Task; onPress: () => void }) 
   );
 }
 
+function TaskRow({ task, onPress }: { task: Task; onPress: () => void }) {
+  const colors = useColors();
+  const cfg = STATUS_CONFIG[task.status];
+  const accent = ACCENT_COLORS[task.status];
+
+  return (
+    <TouchableOpacity
+      style={[styles.taskRowCard, { backgroundColor: colors.card, borderColor: colors.border }]}
+      onPress={onPress}
+      activeOpacity={0.78}
+    >
+      <View style={[styles.taskRowAccent, { backgroundColor: accent }]} />
+      <View style={styles.taskRowInner}>
+        <View style={styles.taskRowTop}>
+          <Text style={[styles.taskRowTitle, { color: colors.foreground }]} numberOfLines={1}>
+            {task.title}
+          </Text>
+          <View style={[styles.statusPill, { backgroundColor: cfg.bg }]}>
+            <Feather name={cfg.icon} size={10} color={cfg.text} />
+            <Text style={[styles.statusPillText, { color: cfg.text }]}>{task.status}</Text>
+          </View>
+        </View>
+        <View style={styles.taskRowMeta}>
+          <Feather name="user" size={11} color={colors.mutedForeground} />
+          <Text style={[styles.subMetaText, { color: colors.mutedForeground }]}>{task.assignedToName}</Text>
+          <Text style={[styles.dot, { color: colors.border }]}>·</Text>
+          <Feather name="calendar" size={11} color={colors.mutedForeground} />
+          <Text style={[styles.subMetaText, { color: colors.mutedForeground }]}>Due {task.dueDate}</Text>
+        </View>
+      </View>
+      <Feather name="chevron-right" size={15} color={colors.mutedForeground} style={{ marginRight: 12 }} />
+    </TouchableOpacity>
+  );
+}
+
 export default function HomeScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
@@ -165,13 +200,17 @@ export default function HomeScreen() {
     setTimeout(() => setRefreshing(false), 1000);
   }
 
-  const allTasks = [...tasks].sort((a, b) => {
-    const order = { Submitted: 0, Pending: 1, Reviewed: 2 };
+  const myTasks = tasks.filter((t) => t.assignedToId === user?.id);
+  const myPreparations = myTasks.filter((t) => t.submission);
+  const myPendingTasks = myTasks.filter((t) => t.status === "Pending");
+
+  const allTasksSorted = [...tasks].sort((a, b) => {
+    const order = { Pending: 0, Submitted: 1, Reviewed: 2 };
     return order[a.status] - order[b.status];
   });
+  const allPreparations = tasks.filter((t) => t.submission);
 
-  const pendingCount = allTasks.filter((t) => t.status === "Pending").length;
-  const submittedCount = allTasks.filter((t) => t.status === "Submitted").length;
+  const adminPendingCount = allTasksSorted.filter((t) => t.status === "Pending").length;
 
   return (
     <ScrollView
@@ -233,27 +272,33 @@ export default function HomeScreen() {
 
       {showTaskSection && (
         <>
+          {/* ── TASKS section ─────────────────────────────── */}
           <View style={styles.sectionHeader}>
             <View style={styles.sectionTitleRow}>
-              <Text style={[styles.sectionTitle, { color: colors.foreground }]}>Tasks</Text>
-              <View style={styles.countBadges}>
-                {submittedCount > 0 && (
-                  <View style={[styles.countPill, { backgroundColor: "#3b82f618" }]}>
-                    <Text style={[styles.countPillText, { color: "#2563eb" }]}>{submittedCount} submitted</Text>
-                  </View>
-                )}
-                {pendingCount > 0 && (
-                  <View style={[styles.countPill, { backgroundColor: colors.primary + "18" }]}>
-                    <Text style={[styles.countPillText, { color: colors.primary }]}>{pendingCount} pending</Text>
-                  </View>
-                )}
-              </View>
+              <Text style={[styles.sectionTitle, { color: colors.foreground }]}>
+                {isServant ? "My Tasks" : "Tasks"}
+              </Text>
+              {isAdmin && adminPendingCount > 0 && (
+                <View style={[styles.countPill, { backgroundColor: colors.primary + "18" }]}>
+                  <Text style={[styles.countPillText, { color: colors.primary }]}>
+                    {adminPendingCount} pending
+                  </Text>
+                </View>
+              )}
+              {isServant && myPendingTasks.length > 0 && (
+                <View style={[styles.countPill, { backgroundColor: colors.primary + "18" }]}>
+                  <Text style={[styles.countPillText, { color: colors.primary }]}>
+                    {myPendingTasks.length} pending
+                  </Text>
+                </View>
+              )}
             </View>
             <TouchableOpacity onPress={() => router.push("/(tabs)/preparations")}>
               <Text style={[styles.seeAll, { color: colors.primary }]}>See all</Text>
             </TouchableOpacity>
           </View>
 
+          {/* Admin: inline assign form */}
           {isAdmin && (
             <View style={[styles.assignCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
               <View style={styles.assignCardHeader}>
@@ -318,10 +363,7 @@ export default function HomeScreen() {
               />
 
               <TouchableOpacity
-                style={[
-                  styles.assignBtn,
-                  { backgroundColor: canAssign ? colors.primary : colors.muted },
-                ]}
+                style={[styles.assignBtn, { backgroundColor: canAssign ? colors.primary : colors.muted }]}
                 onPress={handleQuickAssign}
                 disabled={!canAssign || assigning}
                 activeOpacity={0.85}
@@ -340,27 +382,114 @@ export default function HomeScreen() {
             </View>
           )}
 
-          <Text style={[styles.allSubmissionsLabel, { color: colors.mutedForeground }]}>
-            All Submissions
-          </Text>
-
-          {allTasks.length === 0 ? (
-            <View style={[styles.emptyBox, { backgroundColor: colors.card, borderColor: colors.border }]}>
-              <Feather name="clipboard" size={28} color={colors.mutedForeground} />
-              <Text style={[styles.emptyText, { color: colors.mutedForeground }]}>No tasks yet.</Text>
-            </View>
-          ) : (
+          {/* Admin: all tasks list (what's assigned & to whom) */}
+          {isAdmin && (
             <View style={styles.subList}>
-              {allTasks.map((task) => (
-                <SubmissionCard
-                  key={task.id}
-                  task={task}
-                  onPress={() => {
-                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                    router.push({ pathname: "/task-detail", params: { id: task.id } });
-                  }}
-                />
-              ))}
+              {allTasksSorted.length === 0 ? (
+                <View style={[styles.emptyBox, { backgroundColor: colors.card, borderColor: colors.border }]}>
+                  <Feather name="clipboard" size={26} color={colors.mutedForeground} />
+                  <Text style={[styles.emptyText, { color: colors.mutedForeground }]}>No tasks yet.</Text>
+                </View>
+              ) : (
+                allTasksSorted.map((task) => (
+                  <TaskRow
+                    key={task.id}
+                    task={task}
+                    onPress={() => {
+                      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                      router.push({ pathname: "/task-detail", params: { id: task.id } });
+                    }}
+                  />
+                ))
+              )}
+            </View>
+          )}
+
+          {/* Servant: tasks assigned to ME */}
+          {isServant && (
+            <View style={styles.subList}>
+              {myTasks.length === 0 ? (
+                <View style={[styles.emptyBox, { backgroundColor: colors.card, borderColor: colors.border }]}>
+                  <Feather name="inbox" size={26} color={colors.mutedForeground} />
+                  <Text style={[styles.emptyText, { color: colors.mutedForeground }]}>No tasks assigned to you.</Text>
+                </View>
+              ) : (
+                myTasks.map((task) => (
+                  <TaskRow
+                    key={task.id}
+                    task={task}
+                    onPress={() => {
+                      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                      router.push({ pathname: "/submit-task", params: { id: task.id } });
+                    }}
+                  />
+                ))
+              )}
+            </View>
+          )}
+
+          {/* ── PREPARATIONS section ───────────────────────── */}
+          <View style={[styles.sectionHeader, { marginTop: 8 }]}>
+            <View style={styles.sectionTitleRow}>
+              <Text style={[styles.sectionTitle, { color: colors.foreground }]}>
+                {isServant ? "My Preparations" : "Preparations"}
+              </Text>
+              {isAdmin && allPreparations.length > 0 && (
+                <View style={[styles.countPill, { backgroundColor: "#3b82f618" }]}>
+                  <Text style={[styles.countPillText, { color: "#2563eb" }]}>
+                    {allPreparations.length} submitted
+                  </Text>
+                </View>
+              )}
+            </View>
+            <TouchableOpacity onPress={() => router.push("/(tabs)/preparations")}>
+              <Text style={[styles.seeAll, { color: colors.primary }]}>See all</Text>
+            </TouchableOpacity>
+          </View>
+
+          {/* Admin: all preparations from all servants */}
+          {isAdmin && (
+            <View style={styles.subList}>
+              {allPreparations.length === 0 ? (
+                <View style={[styles.emptyBox, { backgroundColor: colors.card, borderColor: colors.border }]}>
+                  <Feather name="file-text" size={26} color={colors.mutedForeground} />
+                  <Text style={[styles.emptyText, { color: colors.mutedForeground }]}>No preparations submitted yet.</Text>
+                </View>
+              ) : (
+                allPreparations.map((task) => (
+                  <SubmissionCard
+                    key={task.id}
+                    task={task}
+                    onPress={() => {
+                      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                      router.push({ pathname: "/task-detail", params: { id: task.id } });
+                    }}
+                  />
+                ))
+              )}
+            </View>
+          )}
+
+          {/* Servant: MY preparation submissions */}
+          {isServant && (
+            <View style={styles.subList}>
+              {myPreparations.length === 0 ? (
+                <View style={[styles.emptyBox, { backgroundColor: colors.card, borderColor: colors.border }]}>
+                  <Feather name="file-text" size={26} color={colors.mutedForeground} />
+                  <Text style={[styles.emptyText, { color: colors.mutedForeground }]}>You haven't submitted any preparations yet.</Text>
+                </View>
+              ) : (
+                myPreparations.map((task) => (
+                  <SubmissionCard
+                    key={task.id}
+                    task={task}
+                    onPress={() => {
+                      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                      router.push({ pathname: "/submit-task", params: { id: task.id } });
+                    }}
+                  />
+                ))
+              )}
             </View>
           )}
         </>
@@ -501,4 +630,17 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   emptyText: { fontSize: 13, fontFamily: "Inter_400Regular" },
+
+  taskRowCard: {
+    flexDirection: "row",
+    alignItems: "center",
+    borderRadius: 14,
+    borderWidth: 1,
+    overflow: "hidden",
+  },
+  taskRowAccent: { width: 4, alignSelf: "stretch" },
+  taskRowInner: { flex: 1, paddingVertical: 12, paddingHorizontal: 12, gap: 5 },
+  taskRowTop: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 },
+  taskRowTitle: { fontSize: 13, fontFamily: "Inter_600SemiBold", flex: 1, lineHeight: 18 },
+  taskRowMeta: { flexDirection: "row", alignItems: "center", gap: 5 },
 });
